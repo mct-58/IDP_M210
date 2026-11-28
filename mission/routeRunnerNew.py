@@ -14,6 +14,8 @@ class Runner:
         self.poleVote = poleVote
         self.magnetReadMs = magnetReadMs
         self.lineEndMs = lineEndMs
+        self.entryMs = 0
+        self.entrySpeed = None
         self.stepIndex = 0
         self.stepStart = None
         self.junctionCount = 0
@@ -93,6 +95,8 @@ class Runner:
 
         if step[0] == 'toBox':
             if il + ir + ol + orr >= 3:        # True counts as 1, so this counts sensors on the line
+                self.entryMs = ticks_diff(now, self.stepStart)
+                self.entrySpeed = self.follower.baseSpeed
                 self._nextStep(now)
                 return (0, 0)
             return self.follower.update(il, ir)
@@ -104,6 +108,8 @@ class Runner:
             if self.lostSince is None:
                 self.lostSince = now
             if ticks_diff(now, self.lostSince) >= self.lineEndMs:
+                self.entryMs = ticks_diff(self.lostSince, self.stepStart)
+                self.entrySpeed = self.follower.baseSpeed
                 self._nextStep(now)
             return (0,0)
 
@@ -144,6 +150,8 @@ class Runner:
             block = self.grippingDetector.update(frontNew, frontDistance)
             if block:
                 self.objectOutcome = 'block'
+                self.entryMs = ticks_diff(now, self.stepStart)
+                self.entrySpeed = self.follower.baseSpeed * self.approachSpeedFrac
                 self._nextStep(now)
                 return (0,0)
             if il or ir:
@@ -154,6 +162,8 @@ class Runner:
                 self.lostSince = now
             if ticks_diff(now, self.lostSince) >= self.lineEndMs:
                 self.objectOutcome = 'empty'
+                self.entryMs = ticks_diff(self.lostSince, self.stepStart)
+                self.entrySpeed = self.follower.baseSpeed * self.approachSpeedFrac
                 self._nextStep(now)
             return (0,0)
 
