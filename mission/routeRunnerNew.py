@@ -51,7 +51,7 @@ class Runner:
             self.turn.start(step[1], now, 'spin')
         if step[0] == 'pivot':
             self.turn.start(step[1], now, 'pivot')
-        if step[0] is in PACKAGE_STEPS:
+        if step[0] in PACKAGE_STEPS:
             if self.packageHandler is None:
                 raise RuntimeError('pickup and unload steps require a package handler')
             self.packageHandler.start(step[0], now)
@@ -126,10 +126,10 @@ class Runner:
                 return (0,0)
             return (step[2], step[2])
 
-        if step[0] is in PACKAGE_STEPS:
+        if step[0] in PACKAGE_STEPS:
             status, self.packageCommand = self.packageHandler.update(now)
             if status == 'done':
-                if step[0] is in  ('unload', 'release'):
+                if step[0] in  ('unload', 'release'):
                     self.polarity = None
                 self._nextStep(now)
             elif status != 'running':
