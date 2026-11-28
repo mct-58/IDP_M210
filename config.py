@@ -103,10 +103,3 @@ BAY_SPACING_MS = None         # TODO: timed drive from one bay junction to the n
 LOOP_PERIOD_MS = 10
 RUN_TIME_MS = 350000          # backstop: stop if a run lasts longer than this
 ROUTE_NAME = 'SWEEP'
-
-
-USE_BACK_TOF = False
-USE_MAGNET = False
-USE_IR = False
-DEFAULT_POLARITY = True
-START_WAIT_MS = 5000

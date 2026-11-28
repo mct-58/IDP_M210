@@ -9,17 +9,18 @@ class PackageHandler:
         self.stepIndex = 0
         self.stepStart = None
         self.commandPending = False
+        self.sequences = {'pickup' : (('grip', self.gripMoveMs), ('lift', self.liftMoveMs)),
+         'unload' : (('lower', self.liftMoveMs), ('release', self.gripMoveMs)), 'grip' : ('grip', self.gripMoveMs), 'lift' : ('lift', self.liftMoveMs),
+         'lower' : ('lower' , self.liftMoveMs), 'release' : ('release', self.gripMoveMs)}
 
     def start(self, action, now):
-        if action not in ('pickup', 'unload'):
-            raise ValueError("action must be 'pickup' or 'unload'")
         if self.steps is not None:
             raise RuntimeError('package handling is already in progress')
 
-        if action == 'pickup':
-            self.steps = (('grip', self.gripMoveMs), ('lift', self.liftMoveMs))
+        if action in self.sequences:
+            self.steps = self.sequences[action]
         else:
-            self.steps = (('lower', self.liftMoveMs), ('release', self.gripMoveMs))
+            raise ValueError('Action not recognised')
 
         self.stepIndex = 0
         self.stepStart = now
