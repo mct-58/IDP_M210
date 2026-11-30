@@ -1,4 +1,11 @@
+# M210 AGV - main program.
+# Builds every part from config, then loops forever: wait in the start box for a
+# button press, run one 5-minute mission, stop (on a second press, at the end of
+# the mission, or at the backstop time), and wait for the next press.
+# Each run gets a fresh Mission; each route piece gets a fresh Runner.
+
 import config
+from utime import ticks_ms, ticks_diff, sleep_ms
 from hardware.motorClass import Motor
 from hardware.driveTrainClass import DriveTrain
 from hardware.lineSensorsClass import LineSensors
@@ -7,105 +14,173 @@ from hardware.gripperClass import Grip
 from hardware.lifterClass import Lift
 from hardware.ledClass import LED
 from hardware.startButton import Button
+from hardware.tof import ToF
+from hardware.magnetSensor import MagnetSensor
+from hardware.irReceiverClass import IrReceiver
 from behaviour.lineFollow import LineFollower
 from behaviour.junctionDetector import JunctionDetector
 from behaviour.turn import Turn
 from behaviour.packageHandler import PackageHandler
 from behaviour.flasher import Flasher
 from behaviour.buttonPress import ButtonPress
-from mission.routeRunner import Runner
-from mission import routes
-from utime import ticks_ms, ticks_diff, sleep_ms
+from behaviour.proximityDetector import ProximityDetector
+from behaviour.poleVote import PoleVote
+from behaviour.greenDetector import GreenDetector
+from mission.routeRunnerNew import Runner
+from mission.tableGraph import TableGraph
+from mission.routeBuilder import RouteBuilder
+from mission.mission import Mission
+from mission import tableMap, routes
 
-
+# ---------------------------------------------------------------- build ----
 powerLed = LED(config.POWER_AMBER_LED_PIN, config.LED_ON_VALUE)
-powerLed.on()
-
-leftMotor = Motor(config.LEFT_MOTOR_DIR_PIN, config.LEFT_MOTOR_PWM_PIN, config.MOTOR_PWM_FREQ_HZ, config.LEFT_MOTOR_REVERSED, config.LEFT_MOTOR_MIN_SPEED)
-rightMotor = Motor(config.RIGHT_MOTOR_DIR_PIN, config.RIGHT_MOTOR_PWM_PIN, config.MOTOR_PWM_FREQ_HZ, config.RIGHT_MOTOR_REVERSED, config.RIGHT_MOTOR_MIN_SPEED)
-driveTrain = DriveTrain(leftMotor, rightMotor)
-lineSensors = LineSensors(config.LINE_OUTER_LEFT_PIN, config.LINE_INNER_LEFT_PIN, config.LINE_INNER_RIGHT_PIN, config.LINE_OUTER_RIGHT_PIN, config.LINE_DETECTED_VALUE)
-lineFollower = LineFollower(config.BASE_SPEED, config.TURN_BIAS_FRACTION, config.LOST_TURN_FRACTION)
-junctionDetector = JunctionDetector(config.JUNCTION_CONFIRM_MS)
-turn = Turn(config.TURN_SPEED, config.JUNCTION_ADVANCE_MS, config.TURN_MIN_MS, config.TURN_TIMEOUT_MS, config.SPIN_MIN_MS)
-gripServo = Servo(config.GRIP_SERVO_PIN, config.GRIP_MIN_ANGLE, config.GRIP_MAX_ANGLE)
-liftServo = Servo(config.LIFT_SERVO_PIN, config.LIFT_MIN_ANGLE, config.LIFT_MAX_ANGLE)
-gripper = Grip(gripServo, config.GRIP_CLOSED_ANGLE, config.GRIP_OPEN_ANGLE)
-lifter = Lift(liftServo, config.LIFT_UP_ANGLE, config.LIFT_DOWN_ANGLE)
-packageHandler = PackageHandler(config.GRIP_MOVE_MS, config.LIFT_MOVE_MS)
+powerLed.on()                                   # steady amber whenever powered
 flashingLed = LED(config.FLASHING_AMBER_LED_PIN, config.LED_ON_VALUE)
 redLed = LED(config.RED_LED_PIN, config.LED_ON_VALUE)
 greenLed = LED(config.GREEN_LED_PIN, config.LED_ON_VALUE)
+
+driveTrain = DriveTrain(
+    Motor(config.LEFT_MOTOR_DIR_PIN, config.LEFT_MOTOR_PWM_PIN, config.MOTOR_PWM_FREQ_HZ,
+          config.LEFT_MOTOR_REVERSED, config.LEFT_MOTOR_MIN_SPEED),
+    Motor(config.RIGHT_MOTOR_DIR_PIN, config.RIGHT_MOTOR_PWM_PIN, config.MOTOR_PWM_FREQ_HZ,
+          config.RIGHT_MOTOR_REVERSED, config.RIGHT_MOTOR_MIN_SPEED))
+lineSensors = LineSensors(config.LINE_OUTER_LEFT_PIN, config.LINE_INNER_LEFT_PIN, config.LINE_INNER_RIGHT_PIN,
+                          config.LINE_OUTER_RIGHT_PIN, config.LINE_DETECTED_VALUE)
+gripper = Grip(Servo(config.GRIP_SERVO_PIN, config.GRIP_MIN_ANGLE, config.GRIP_MAX_ANGLE),
+               config.GRIP_CLOSED_ANGLE, config.GRIP_OPEN_ANGLE)
+lifter = Lift(Servo(config.LIFT_SERVO_PIN, config.LIFT_MIN_ANGLE, config.LIFT_MAX_ANGLE),
+              config.LIFT_UP_ANGLE, config.LIFT_DOWN_ANGLE)
+frontTof = ToF(config.TOF_FRONT_BUS, config.TOF_FRONT_SDA_PIN, config.TOF_FRONT_SCL_PIN, config.TOF_FRONT_OFFSET_MM)
+backTof = ToF(config.TOF_BACK_BUS, config.TOF_BACK_SDA_PIN, config.TOF_BACK_SCL_PIN, config.TOF_BACK_OFFSET_MM)
+magnet = MagnetSensor(config.MAGNET_PIN, config.MAGNETIC_DEAD_BAND_MV, config.MAGNET_INVERT)
+irReceiver = IrReceiver(config.IR_RECEIVER_PIN)
+startButton = Button(config.START_BUTTON_PIN, config.BUTTON_PRESSED_VALUE)
+
+buttonPress = ButtonPress(config.BUTTON_DEBOUNCE_MS)
 flasher = Flasher(config.AMBER_FLASH_PERIOD_MS)
-#buttonPress = ButtonPress(config.BUTTON_DEBOUNCE_MS)
-#startButton = Button(config.START_BUTTON_PIN, config.BUTTON_PRESSED_VALUE)
+graph = TableGraph(tableMap.EDGES)
+builder = RouteBuilder(graph, config.SENSOR_OFFSET_MM, config.ROUTE_MARGIN_MM,
+                       config.JUNCTION_ADVANCE_MS, config.BASE_SPEED)
 
 gripper.release()
 lifter.lower()
+print('calibrating magnet sensor - keep blocks away')
+magnet.calibrate()
 
-route = getattr(routes, config.ROUTE_NAME)
-runner = Runner(route, lineFollower, junctionDetector, turn, config.LINE_END_MS, packageHandler)
 
-'''
-while True:
-    now = ticks_ms()
-    raw = startButton.read()
-    possiblePress = buttonPress.update(raw, now)
-    if possiblePress:
-        break
-    sleep_ms(config.LOOP_PERIOD_MS)
- '''
-sleep_ms(3000)
+def makeRunner(route, now):
+    runner = Runner(route,
+                    LineFollower(config.BASE_SPEED, config.TURN_BIAS_FRACTION, config.LOST_TURN_FRACTION),
+                    JunctionDetector(config.JUNCTION_CONFIRM_MS),
+                    Turn(config.TURN_SPEED, config.JUNCTION_ADVANCE_MS, config.TURN_MIN_MS,
+                         config.TURN_TIMEOUT_MS, config.SPIN_MIN_MS),
+                    config.LINE_END_MS,
+                    PackageHandler(config.GRIP_MOVE_MS, config.LIFT_MOVE_MS),
+                    ProximityDetector(config.ENTRANCE_DETECT_MM, config.BLOCK_CONFIRM_READINGS),
+                    ProximityDetector(config.BLOCK_DETECT_MM, config.BLOCK_CONFIRM_READINGS),
+                    ProximityDetector(config.BACK_DETECT_MM, config.BLOCK_CONFIRM_READINGS),
+                    config.REVERSE_TIMEOUT_MS,
+                    PoleVote(), config.MAGNET_READ_MS,
+                    GreenDetector(config.GREEN_BURST_GAP_MS, config.GREEN_BURSTS_NEEDED, config.GREEN_MAX_SPAN_MS),
+                    config.GREEN_TIMEOUT_MS,
+                    config.APPROACH_SPEED_FRACTION, config.CHECK_WINDOW_MS, config.LOG_STEPS)
+    runner.start(now)
+    return runner
 
-try:
-    runStart = ticks_ms()
-    runner.start(runStart)
-    flasher.start(runStart)
-    lastStep = -1
-    lastCount = -1
-    while True:
-        loopStart = ticks_ms()
 
-        flash = flasher.update(loopStart)
-        flashingLed.set(flash)
+def makeMission():
+    return Mission(graph, builder, tableMap.BAYS, tableMap.DEPOTS, tableMap.START, tableMap.UPPER_LAYERS,
+                   config.SEARCH_ORDER, config.START_HEADING, config.RUN_LIMIT_MS, config.HOME_FACTOR,
+                   config.MIN_FOR_HOME, config.EXIT_TIME_SCALE)
 
-        #if buttonPress.update(startButton.read(), loopStart):
-            #break
 
-        ol, il, ir, orr = lineSensors.read()
-        left, right = runner.update(ol, il, ir, orr, loopStart)
-        if runner.packageCommand == 'grip':
-            gripper.grip()
-        elif runner.packageCommand == 'release':
-            gripper.release()
-        elif runner.packageCommand == 'lift':
-            lifter.lift()
-        elif runner.packageCommand == 'lower':
-            lifter.lower()
-        elif runner.packageCommand is not None:
-            raise RuntimeError('unknown package handler command: ' + runner.packageCommand)
+def doPackageCommand(command):
+    if command == 'grip':
+        gripper.grip()
+    elif command == 'release':
+        gripper.release()
+    elif command == 'lift':
+        lifter.lift()
+    elif command == 'lower':
+        lifter.lower()
 
-        driveTrain.drive(left, right)
-        
-        if runner.stepIndex != lastStep:
-            print('step', runner.stepIndex, route[runner.stepIndex] if not runner.finished else 'END')
-            lastStep = runner.stepIndex
-        if runner.junctionCount != lastCount:
-            print('   junctions', runner.junctionCount)
-            lastCount = runner.junctionCount
 
-        if runner.finished:
-            break
-        if ticks_diff(ticks_ms(), runStart) > config.RUN_TIME_MS:
-            print('backstop time reached')
-            break
-
-        elapsed = ticks_diff(ticks_ms(), loopStart)
-        if elapsed < config.LOOP_PERIOD_MS:
-            sleep_ms(config.LOOP_PERIOD_MS - elapsed)
-
-finally:
+def stopEverything():
     driveTrain.stop()
     flashingLed.off()
     redLed.off()
     greenLed.off()
+
+
+def waitForPress():
+    # idle in the start box: flashing amber off, keep the IR edge counter empty
+    while True:
+        now = ticks_ms()
+        irReceiver.takeEdges()
+        if buttonPress.update(startButton.read(), now):
+            return
+        sleep_ms(config.LOOP_PERIOD_MS)
+
+
+def runOnce():
+    runStart = ticks_ms()
+    if config.TEST_ROUTE:
+        mission = None
+        route = getattr(routes, config.TEST_ROUTE)
+    else:
+        mission = makeMission()
+        route = mission.start(runStart)
+    if not route:
+        return
+    runner = makeRunner(route, runStart)
+    flasher.start(runStart)
+
+    while True:
+        now = ticks_ms()
+        if buttonPress.update(startButton.read(), now):
+            print('stopped by button')
+            return
+
+        ol, il, ir, orr = lineSensors.read()
+        frontNew = frontTof.update()
+        backNew = backTof.update()
+        left, right = runner.update(ol, il, ir, orr, now,
+                                    frontNew, frontTof.latestReading, backNew, backTof.latestReading,
+                                    magnet.read(), irReceiver.takeEdges())
+        doPackageCommand(runner.packageCommand)
+        driveTrain.drive(left, right)
+
+        waiting = not runner.finished and runner.route[runner.stepIndex][0] == 'waitGreen'
+        flashingLed.set(False if waiting else flasher.update(now))   # amber off while waiting in the start box
+        polarity = runner.polarity or (mission.carrying if mission else None)
+        redLed.set(polarity == 'north')
+        greenLed.set(polarity == 'south')
+
+        if runner.finished:
+            route = mission.next(runner, now) if mission else None
+            if route is None:
+                print('run complete')
+                return
+            runner = makeRunner(route, now)
+
+        if ticks_diff(now, runStart) > config.RUN_TIME_MS:
+            print('backstop time reached')
+            return
+        elapsed = ticks_diff(ticks_ms(), now)
+        if elapsed < config.LOOP_PERIOD_MS:
+            sleep_ms(config.LOOP_PERIOD_MS - elapsed)
+
+
+# ----------------------------------------------------------------- loop ----
+try:
+    while True:
+        stopEverything()
+        print('ready - press the button to start')
+        waitForPress()
+        try:
+            runOnce()
+        finally:
+            stopEverything()
+            flasher.stop()
+finally:
+    stopEverything()

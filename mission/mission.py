@@ -43,6 +43,7 @@ class Mission:
                 self.bayState[bay] = 'unchecked'
         self.phase = 1
         self.delivered = 0
+        self.carrying = None          # 'north'/'south' while a real block is in the jaws (for the red/green LED)
         self.targetLayer = None
         self.targetBay = None
         self.pending = None
@@ -78,6 +79,7 @@ class Mission:
                 self.bayState[self.targetBay] = 'dummy'
                 return [('release',)] + self._searchOrHome(now)
             self.pending = 'deliver'
+            self.carrying = runner.polarity
             depot = self.depots[runner.polarity][0]
             return ([('lift',)] + self._exitSteps() + self._goTo(depot)
                     + [('toBox',), ('lower',), ('release',)])
@@ -85,6 +87,7 @@ class Mission:
         if self.pending == 'deliver':
             self._setExit(runner)
             self.delivered += 1
+            self.carrying = None
             self.bayState[self.targetBay] = 'delivered'
             if self.phase == 1 and self.delivered >= len(self.searchOrder):
                 self.phase = 2
