@@ -1,10 +1,23 @@
-from tracemalloc import start
-from turtle import home
+from utime import ticks_diff
 
 
 class Mission:
-    def __init__(self, graph, builder, bays, depots, startNode, upperLayers, searchOrder, startHeading, 
-    runLimitMs, homeFactor, minForHome, exitTimeScale):
+    # Decides what the robot does next. Each time a Runner finishes its route,
+    # main calls next(runner, now); the Mission reads the results, updates what
+    # it knows about the table, and returns the next route (a list of step
+    # tuples), or None when the run is over.
+    #
+    # Pieces:
+    #   search  : [exit] + route to the next bay + check        -> outcome block/empty
+    #   pick    : approach, grip, identify                       -> polarity / dummy
+    #   deliver : lift + exit + route to the depot + toBox, lower, release
+    #   home    : [exit] + route to Start
+    # Every piece ends with the axle on a junction or inside a stub; stub exits are a
+    # straight reverse of the measured entry (entryMs at entrySpeed), done at the
+    # start of the following piece.
+
+    def __init__(self, graph, builder, bays, depots, startNode, upperLayers, searchOrder, startHeading,
+                 runLimitMs, homeFactor, minForHome, exitTimeScale):
         self.graph = graph
         self.builder = builder
         self.bays = bays
@@ -12,15 +25,22 @@ class Mission:
         self.startNode = startNode
         self.upperLayers = upperLayers
         self.searchOrder = searchOrder
-        self.startHeading  startHeading
         self.runLimitMs = runLimitMs
         self.homeFactor = homeFactor
         self.minForHome = minForHome
         self.exitTimeScale = exitTimeScale
 
-        self.node = None
-        self.heading = None
+        self.upperBays = set()
+        for layer in upperLayers:
+            for bay in bays[layer]:
+                self.upperBays.add(bay)
+
+        self.node = startNode
+        self.heading = startHeading
         self.bayState = {}
+        for layer in bays:
+            for bay in bays[layer]:
+                self.bayState[bay] = 'unchecked'
         self.phase = 1
         self.delivered = 0
         self.targetLayer = None
@@ -31,46 +51,164 @@ class Mission:
         self.mmDone = 0
         self.pieceMm = 0
 
+    # ------------------------------------------------------------ public ----
     def start(self, now):
         self.runStart = now
+        self.pieceMm = 0
         return self._searchOrHome(now)
 
     def next(self, runner, now):
         self.mmDone += self.pieceMm
-        
+        self.pieceMm = 0
+
         if self.pending == 'search':
-            read = runner.objectOutcome()
-            if read == 'empty':
-                self.bayState[self.targetBay] = 'empty'
-                return self._searchOrHome(now)
-            if read == 'block':
+            if runner.objectOutcome == 'block':
                 self.pending = 'pick'
-                return ('approach', 'grip', 'identify')
+                return [('approach',), ('grip',), ('identify',)]
+            self.bayState[self.targetBay] = 'empty'
+            return self._searchOrHome(now)
 
         if self.pending == 'pick':
-            self.exit = (runner.entryMs * self.exitTimeScale, runner.entrySpeed)
-            read = runner.polarity
-            if read is None:
+            self._setExit(runner)
+            if runner.objectOutcome != 'block':
+                # check saw something but approach reached the end of the line: nothing gripped
+                self.bayState[self.targetBay] = 'empty'
+                return [('release',)] + self._searchOrHome(now)
+            if runner.polarity is None:
                 self.bayState[self.targetBay] = 'dummy'
-                return ('release',), self._searchOrHome(now)
-            if read == 'north':
-                self.pending = 'deliver'
-                return ('lift',), ('exitSteps'), self._goTo(self.depots['north']), 'toBox', 'lower', 'release'
-            if read == 'south':
-                self.pending = 'deliver'
-                return ('lift',), ('exitSteps'), self._goTo(self.depots['south']), 'toBox', 'lower', 'release'
+                return [('release',)] + self._searchOrHome(now)
+            self.pending = 'deliver'
+            depot = self.depots[runner.polarity][0]
+            return ([('lift',)] + self._exitSteps() + self._goTo(depot)
+                    + [('toBox',), ('lower',), ('release',)])
 
         if self.pending == 'deliver':
+            self._setExit(runner)
+            self.delivered += 1
+            self.bayState[self.targetBay] = 'delivered'
+            if self.phase == 1 and self.delivered >= len(self.searchOrder):
+                self.phase = 2
+            if self.phase == 2:
+                self._clearForNextBlock()
+            return self._searchOrHome(now)
 
-        if self.pending == 'home':
-            return None
+        return None   # pending == 'home': the run is over
 
-    def _exitSteps(self):
-
-    def _goTo(self, goal):
+    # ----------------------------------------------------------- choosing ---
+    def _searchOrHome(self, now):
+        while True:
+            choice = self._nextBay()
+            if choice is None and self.phase == 1:
+                # every bay looked at without finding all four: search again for missed blocks
+                self.phase = 2
+                self._clearForNextBlock()
+                choice = self._nextBay()
+            if choice is None:
+                return self._home()
+            layer, bay = choice
+            if self.delivered >= self.minForHome and not self._enoughTime(bay, now):
+                return self._home()
+            savedNode, savedHeading, savedMm = self.node, self.heading, self.pieceMm
+            try:
+                route = self._exitSteps() + self._goTo(bay) + [('check',)]
+            except ValueError as err:
+                print('route to %s refused (%s) - skipping it' % (bay, err))
+                self.node, self.heading, self.pieceMm = savedNode, savedHeading, savedMm
+                self.bayState[bay] = 'empty'
+                continue
+            self.targetLayer = layer
+            self.targetBay = bay
+            self.pending = 'search'
+            return route
 
     def _nextBay(self):
+        for layer in self.searchOrder:
+            if self.phase == 1 and self._layerDone(layer):
+                continue
+            for bay in self.bays[layer]:
+                if self.bayState[bay] == 'unchecked':
+                    return (layer, bay)
+        return None
 
-    def _searchOrHome(self, now):
+    def _layerDone(self, layer):
+        for bay in self.bays[layer]:
+            if self.bayState[bay] == 'delivered':
+                return True
+        return False
 
+    def _clearForNextBlock(self):
+        for bay in self.bayState:
+            if self.bayState[bay] != 'dummy':
+                self.bayState[bay] = 'unchecked'
+
+    def _home(self):
+        self.pending = 'home'
+        route = self._exitSteps() + self._goTo(self.startNode)
+        if not route:
+            return None       # already standing on Start: nothing to do
+        return route
+
+    # -------------------------------------------------------------- time ----
     def _enoughTime(self, bay, now):
+        elapsed = ticks_diff(now, self.runStart)
+        if elapsed <= 0 or self.mmDone <= 0:
+            return True
+        speed = self.mmDone / elapsed                      # mm per ms, includes every stop so far
+        mouth = self.graph.branches(bay)[0][0]
+        if bay in self.upperBays and not self._onDeck(self.node):
+            toBay = self._dist(self.node, self.startNode) + self._dist(self.startNode, mouth)
+        else:
+            toBay = self._dist(self.node, mouth)
+        worst = 0
+        for pole in self.depots:
+            depot = self.depots[pole][0]
+            trip = self._dist(mouth, depot) + self._dist(depot, self.startNode)
+            if trip > worst:
+                worst = trip
+        needMs = self.homeFactor * (toBay + worst) / speed
+        return self.runLimitMs - elapsed >= needMs
+
+    def _dist(self, a, b):
+        if a == b:
+            return 0
+        return self.graph.shortestPath(a, b)[1]
+
+    # ------------------------------------------------------------ routes ----
+    def _goTo(self, goal):
+        if goal in self.upperBays and not self._onDeck(self.node):
+            # going up to the deck: wait in the start box for the green light first
+            return self._route(self.startNode) + [('waitGreen',)] + self._route(goal)
+        return self._route(goal)
+
+    def _route(self, goal):
+        if goal == self.node:
+            return []
+        result = self.graph.shortestPath(self.node, goal)
+        if result is None:
+            raise ValueError('no path from %s to %s' % (self.node, goal))
+        path, mm = result[0], result[1]
+        steps, heading = self.builder.build(path, self.heading)
+        self.pieceMm += mm
+        if len(self.graph.branches(goal)) == 1:
+            self.node = path[-2]       # stopped at the stub mouth, facing in
+        else:
+            self.node = goal
+        self.heading = heading
+        return steps
+
+    def _onDeck(self, node):
+        return node.startswith('FB')
+
+    # ------------------------------------------------------------- exits ----
+    def _setExit(self, runner):
+        if runner.entrySpeed is None or runner.entryMs <= 0:
+            self.exit = None
+        else:
+            self.exit = (round(runner.entryMs * self.exitTimeScale), runner.entrySpeed)
+
+    def _exitSteps(self):
+        if self.exit is None:
+            return []
+        ms, speed = self.exit
+        self.exit = None
+        return [('drive', ms, -speed)]
