@@ -156,6 +156,10 @@ def runOnce():
         redLed.set(polarity == 'north')
         greenLed.set(polarity == 'south')
 
+        if runner.failed:
+            print('run stopped: ' + runner.failed)
+            return
+
         if runner.finished:
             route = mission.next(runner, now) if mission else None
             if route is None:

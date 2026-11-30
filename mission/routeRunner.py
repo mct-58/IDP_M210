@@ -27,6 +27,7 @@ class Runner:
         self.lostSince = None
         self.polarity = None
         self.finished = False
+        self.failed = None            # why the route stopped early (turn timeout, unknown step), else None
         self.packageCommand = None
         self.objectOutcome = None
         self.checkWindowMs = checkWindowMs
@@ -116,6 +117,7 @@ class Runner:
                 self._nextStep(now)
             elif status == 'timeout':
                 self.finished = True
+                self.failed = 'turn timeout in step %d %s' % (self.stepIndex, step)
             return (l, r)
 
         if step[0] == 'toBox':
@@ -221,4 +223,5 @@ class Runner:
             return (0,0)
 
         self.finished = True
+        self.failed = 'unknown step %d %s' % (self.stepIndex, step)
         return (0,0)

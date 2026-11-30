@@ -18,16 +18,11 @@ class PoleVote:
         self.noReadings = 0
 
     def result(self):
-        maxVal = 0
-        tempL = [self.northReadings, self.southReadings, self.noReadings]
-        for i in tempL:
-            if i > maxVal:
-                maxVal = i
-
-        resultIndex = tempL.index(maxVal)
-        if resultIndex == 0:
+        # a pole only wins with more readings than each of the other two;
+        # no readings or any tie = None (treated as a dummy, never a wrong depot)
+        n, so, no = self.northReadings, self.southReadings, self.noReadings
+        if n > so and n > no:
             return 'north'
-        if resultIndex == 1:
+        if so > n and so > no:
             return 'south'
-        if resultIndex == 2:
-            return None
+        return None
