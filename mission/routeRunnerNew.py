@@ -1,10 +1,12 @@
+from behaviour import greenDetector
 from utime import ticks_diff
 
 PACKAGE_STEPS = ('pickup', 'unload', 'grip', 'lift', 'lower', 'release')
 
 class Runner:
     def __init__(self, route, follower, detector, turn, lineEndMs, packageHandler, entranceDetector,
-     grippingDetector, backDetector, reverseTimeoutMs, poleVote, magnetReadMs, approachSpeedFrac=0.5, checkWindowMs=200):
+     grippingDetector, backDetector, reverseTimeoutMs, poleVote, magnetReadMs, greenDetector, greenTimeoutMs, 
+     approachSpeedFrac=0.5, checkWindowMs=200):
         self.route = route
         self.follower = follower
         self.detector = detector
@@ -14,10 +16,12 @@ class Runner:
         self.grippingDetector = grippingDetector
         self.backDetector = backDetector
         self.poleVote = poleVote
+        self.greenDetector = greenDetector
         self.magnetReadMs = magnetReadMs
         self.lineEndMs = lineEndMs
         self.entryMs = 0
         self.entrySpeed = None
+        self.greenTimeoutMs = greenTimeoutMs
         self.stepIndex = 0
         self.stepStart = None
         self.junctionCount = 0
@@ -61,6 +65,8 @@ class Runner:
             self.backDetector.setDist(step[1])
         if step[0] == 'identify':
             self.polarity = None
+        if step[0] == 'waitGreen':
+            self.greenDetector.reset()
 
     def _nextStep(self, now):
         self.stepIndex += 1
@@ -69,7 +75,7 @@ class Runner:
         else:
             self._beginStep(now)
 
-    def update(self, ol, il, ir, orr, now, frontNew=False, frontDistance=None, backNew=False, backDistance=None, magnetReading=None):
+    def update(self, ol, il, ir, orr, now, frontNew=False, frontDistance=None, backNew=False, backDistance=None, magnetReading=None, irEdges=0):
 
         if self.finished:
             self.packageCommand = None
@@ -185,6 +191,16 @@ class Runner:
                 return (0,0)
             self.polarity = self.poleVote.result()
             self._nextStep(now)
+            return (0,0)
+
+        if step[0] == 'waitGreen':
+            if self.greenDetector.update(irEdges, now):
+                self._nextStep(now)
+                return (0,0)
+            if ticks_diff(now, self.stepStart) >= self.greenTimeoutMs:
+                print('no green seen - going anyway')
+                self._nextStep(now)
+                return(0,0)
             return (0,0)
 
         self.finished = True

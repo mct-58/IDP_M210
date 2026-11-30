@@ -33,7 +33,7 @@ FLASHING_AMBER_LED_PIN = 'LED'
 RED_LED_PIN = 3            # TODO
 GREEN_LED_PIN = 27          # TODO
 STATUS_LED_PIN = "LED"        # Pico's onboard LED
-IR_RECEIVER_PIN = None        # TODO (top-deck stretch goal)
+IR_RECEIVER_PIN = 28        # TODO (top-deck stretch goal)
 
 
 # ------------------------------------------------------- MOTORS & DRIVING ---
@@ -103,3 +103,10 @@ BAY_SPACING_MS = None         # TODO: timed drive from one bay junction to the n
 LOOP_PERIOD_MS = 10
 RUN_TIME_MS = 350000          # backstop: stop if a run lasts longer than this
 ROUTE_NAME = 'SWEEP'
+
+
+
+GREEN_BURST_GAP_MS = 250
+GREEN_BURSTS_NEEDED = 2
+GREEN_MAX_SPAN_MS = 2000
+GREEN_TIMEOUT_MS = 20000
