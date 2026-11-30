@@ -4,15 +4,14 @@ class IrReceiver:
     def __init__(self, pinNum):
         self.pin = Pin(pinNum, Pin.IN, Pin.PULL_UP)
         self.edges = 0
-        self.pin.IRQ_FALLING
-        self.pin._onFall
+        self.pin.irq(trigger=Pin.IRQ_FALLING, handler=self._onFall)
 
     def _onFall(self, pin):
         self.edges += 1
 
     def takeEdges(self):
-        disable_irq()
+        state = disable_irq()
         e = self.edges
         self.edges = 0
-        enable_irq(e)
+        enable_irq(state)
         return e

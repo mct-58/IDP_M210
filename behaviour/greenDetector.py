@@ -1,3 +1,4 @@
+from tests.test_lineSensors import last
 from utime import ticks_diff
 
 class GreenDetector:
@@ -21,6 +22,6 @@ class GreenDetector:
                 if self.bursts == 1:
                     self.firstBurst = now
             self.lastEdge = now
-        if self.lastEdge is not None and (ticks_diff(now, self.firstBurst) > self.maxSpanMs) and (self.bursts < self.burstsNeeded):
+        if self.lastEdge is not None and (ticks_diff(now, self.lastEdge) > self.maxSpanMs) and (self.bursts < self.burstsNeeded):
             self.reset()
         return self.bursts >= self.burstsNeeded 
