@@ -1,0 +1,248 @@
+# OFF-ROBOT TEST of the Mission layer (runs on a laptop, not the Pico):
+#     python tests/testMission.py          (from the repo's top folder)
+# It plays whole competition runs against a simulated table (blocks, dummies,
+# polarities placed in chosen bays), feeding the Mission what a Runner would
+# report after each piece, and checks:
+#   - every route is a list of step tuples the Runner knows;
+#   - the robot physically ends each piece where the Mission thinks it is
+#     (translated driving is re-simulated independently, junction by junction);
+#   - check happens facing into the bay being searched, toBox facing into a depot
+#     of the right colour, waitGreen only in the start box, and every trip up onto
+#     the deck is preceded by a waitGreen;
+#   - blocks go to the correct side, dummies are released and left, each layer
+#     stops being searched once its block is delivered, phase 2 re-searches;
+#   - the go-home rule only fires with >= MIN_FOR_HOME delivered, and the run
+#     always ends at Start.
+
+import sys
+import types
+
+sys.path.insert(0, '.')
+sys.path.insert(0, './mission')
+utime = types.ModuleType('utime')
+utime.ticks_diff = lambda a, b: a - b
+sys.modules['utime'] = utime
+
+import tableMap
+from tableGraph import TableGraph
+from routeBuilder import RouteBuilder
+from mission import Mission
+
+N, E, S, W = 0, 1, 2, 3
+OFFSET, MARGIN, ADV_MS, ADV_SPEED = 132, 20, 860, 70
+SEARCH = ['upperLeft', 'upperRight', 'lowerLeft', 'lowerRight']
+KNOWN_STEPS = {'follow', 'turn', 'spin', 'pivot', 'drive', 'check', 'approach', 'grip', 'identify',
+               'lift', 'lower', 'release', 'toBox', 'waitGreen'}
+
+failures = []
+checks = 0
+
+
+def check(cond, msg):
+    global checks
+    checks += 1
+    if not cond:
+        failures.append(msg)
+
+
+ADJ = {}
+for a, b, h, l, d in tableMap.EDGES:
+    ADJ.setdefault(a, []).append((b, h, l, d))
+    ADJ.setdefault(b, []).append((a, (h + 2) % 4, l, d))
+
+
+def label(node, h):
+    L = R = False
+    for nb, bh, l, d in ADJ[node]:
+        r = (bh - h) % 4
+        if r == 1:
+            R = True
+        elif r == 3:
+            L = True
+    return 'both' if L and R else 'left' if L else 'right' if R else None
+
+
+def ahead(node, h):
+    out, d = [], 0
+    while True:
+        nxt = [e for e in ADJ[node] if e[1] == h]
+        if not nxt:
+            return out
+        node, d = nxt[0][0], d + nxt[0][2]
+        out.append((node, d))
+
+
+def drive(steps, node, h):
+    # independent replay of translated steps (same physics as testRouteBuilder)
+    sensorsOn = None
+    for s in steps:
+        k = s[0]
+        if k == 'follow':
+            seen = 0
+            stop = None
+            for nb, d in ahead(node, h):
+                if d <= OFFSET + 5:
+                    continue
+                if label(nb, h) == s[2]:
+                    seen += 1
+                    if seen == s[1]:
+                        stop = nb
+                        break
+            assert stop, 'follow %s ran off the line from %s' % (s, node)
+            sensorsOn = stop
+        elif k == 'turn':
+            node, sensorsOn = sensorsOn, None
+            h = (h + (1 if s[1] == 'right' else 3)) % 4
+            assert [e for e in ADJ[node] if e[1] == h and e[3]], 'turn onto missing line at %s' % node
+        elif k == 'pivot':
+            h = (h + (1 if s[1] == 'right' else 3)) % 4
+            assert [e for e in ADJ[node] if e[1] == h and e[3]], 'pivot onto missing line at %s' % node
+        elif k == 'spin':
+            h = (h + 2) % 4
+        elif k == 'drive':
+            moved = s[1] * OFFSET / ADV_MS
+            if sensorsOn:
+                node, sensorsOn = sensorsOn, None
+            else:
+                landed = [nb for nb, d in ahead(node, h) if abs(d - moved) <= 12]
+                assert landed, 'creep from %s lands nowhere' % node
+                node = landed[0]
+    assert sensorsOn is None, 'route ends after a follow'
+    return node, h
+
+
+class FakeRunner:
+    def __init__(self):
+        self.objectOutcome = None
+        self.polarity = None
+        self.entryMs = 0
+        self.entrySpeed = None
+
+
+DEPOT_ENDS = [d for ds in tableMap.DEPOTS.values() for d in ds]
+
+
+def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, minForHome=3):
+    graph = TableGraph(tableMap.EDGES)
+    builder = RouteBuilder(graph, OFFSET, MARGIN, ADV_MS, ADV_SPEED)
+    m = Mission(graph, builder, tableMap.BAYS, tableMap.DEPOTS, tableMap.START, tableMap.UPPER_LAYERS,
+                SEARCH, N, runLimitMs, 1.2, minForHome, 1.0)
+    now = 0
+    state = {'node': tableMap.START, 'h': N, 'waited': False}   # where the robot really is
+    inStub = None
+    carrying = None
+    delivered = []
+    remaining = dict(table)
+    route = m.start(now)
+    pieces = 0
+    while route is not None:
+        pieces += 1
+        if pieces > 400:
+            failures.append(name + ': more than 400 pieces - stuck in a loop')
+            break
+        check(isinstance(route, list) and route, name + ': route is not a non-empty list: %r' % (route,))
+        for s in route:
+            check(isinstance(s, tuple) and s and s[0] in KNOWN_STEPS, name + ': bad step %r' % (s,))
+        r = FakeRunner()
+        segment = []
+        mm = m.pieceMm
+
+        def flush():
+            if segment:
+                wasOnDeck = state['node'].startswith('FB')
+                try:
+                    state['node'], state['h'] = drive(segment, state['node'], state['h'])
+                except AssertionError as e:
+                    failures.append(name + ': ' + str(e))
+                if state['node'].startswith('FB') and not wasOnDeck:
+                    check(state['waited'], name + ': drove up onto the deck without waiting for green')
+                    state['waited'] = False
+                del segment[:]
+
+        for s in route:
+            k = s[0]
+            if k in ('follow', 'turn', 'pivot', 'spin') or (k == 'drive' and s[2] > 0):
+                check(inStub is None, name + ': drives the lines while still inside stub %s' % inStub)
+                segment.append(s)
+                continue
+            flush()
+            node, h = state['node'], state['h']
+            stubAhead = [e[0] for e in ADJ[node] if e[1] == h and len(ADJ[e[0]]) == 1]
+            if k == 'drive':                      # negative speed: exit reverse
+                check(inStub is not None, name + ': exit reverse with nothing to exit')
+                inStub = None
+            elif k == 'check':
+                check(stubAhead == [m.targetBay], name + ': check at %s facing %s, target %s' % (node, 'NESW'[h], m.targetBay))
+                r.objectOutcome = 'block' if remaining.get(m.targetBay) else 'empty'
+            elif k == 'approach':
+                inStub = stubAhead[0]
+                r.objectOutcome = 'block' if remaining.get(inStub) else 'empty'
+                r.entryMs, r.entrySpeed = 900, 35
+            elif k == 'grip':
+                carrying = remaining.get(inStub)
+            elif k == 'identify':
+                r.polarity = None if carrying in (None, 'dummy') else carrying
+            elif k == 'lift':
+                check(carrying in ('north', 'south'), name + ': lifting %s' % carrying)
+                remaining.pop(inStub, None)
+            elif k == 'release':
+                if inStub in DEPOT_ENDS:
+                    pole = [p for p in tableMap.DEPOTS if inStub in tableMap.DEPOTS[p]][0]
+                    check(pole == carrying, name + ': %s block released in %s depot' % (carrying, pole))
+                    delivered.append(carrying)
+                carrying = None
+            elif k == 'toBox':
+                inStub = stubAhead[0] if stubAhead else None
+                check(inStub in DEPOT_ENDS, name + ': toBox not facing a depot')
+                r.entryMs, r.entrySpeed = 600, 70
+            elif k == 'waitGreen':
+                check(node == tableMap.START and inStub is None, name + ': waitGreen away from the start box (%s)' % node)
+                state['waited'] = True
+        flush()
+        if inStub is None:
+            check((state['node'], state['h']) == (m.node, m.heading),
+                  name + ': robot really at %s facing %s, Mission thinks %s facing %s'
+                  % (state['node'], 'NESW'[state['h']], m.node, 'NESW'[m.heading]))
+        check(m.carrying == (carrying if carrying in ('north', 'south') and m.pending == 'deliver' else m.carrying),
+              name + ': carrying not tracked')
+        now += int(mm / mmPerMs) + pieceOverheadMs
+        route = m.next(r, now)
+    check(state['node'] == tableMap.START and inStub is None, name + ': run did not end at Start (ended at %s)' % state['node'])
+    return delivered, m, now, pieces
+
+
+if __name__ == '__main__':
+    table = {'FB3L': 'north', 'FB2L': 'dummy', 'FB1R': 'south', 'LB21': 'south', 'RB11': 'dummy', 'RB51': 'north'}
+    delivered, m, t, pieces = play('four blocks', table)
+    check(sorted(delivered) == ['north', 'north', 'south', 'south'], 'four blocks: delivered %s' % delivered)
+    check(m.bayState['FB2L'] == 'dummy' and m.bayState['RB11'] == 'dummy', 'four blocks: dummies not kept')
+    print('1. four blocks + 2 dummies: delivered %s in %d pieces, ended phase %d' % (delivered, pieces, m.phase))
+
+    table2 = dict(table)
+    table2['RB61'] = 'south'          # lowerRight: RB5 delivers first, RB6 only found in phase 2
+    delivered2, m2, t2, pieces2 = play('extra block', table2)
+    check(len(delivered2) == 5, 'extra block: delivered %s' % delivered2)
+    print('2. extra block found in phase 2: delivered %d blocks in %d pieces' % (len(delivered2), pieces2))
+
+    table3 = {'FB3L': 'north', 'FB1R': 'south', 'RB51': 'north'}
+    delivered3, m3, t3, pieces3 = play('missing layer', table3)
+    check(len(delivered3) == 3, 'missing layer: delivered %s' % delivered3)
+    print('3. one layer empty: delivered %d, went home after %d pieces' % (len(delivered3), pieces3))
+
+    delivered4, m4, t4, pieces4 = play('time limit', table, runLimitMs=300000, mmPerMs=0.12, pieceOverheadMs=4000)
+    check(len(delivered4) >= 3, 'time limit: only %d delivered' % len(delivered4))
+    check(t4 <= 300000, 'time limit: finished at %d ms, after the 5 minutes' % t4)
+    print('4. 5-minute limit: delivered %d, home at %.0f s' % (len(delivered4), t4 / 1000))
+
+    delivered5, m5, t5, pieces5 = play('two blocks', {'FB3L': 'north', 'RB51': 'south'}, runLimitMs=300000, mmPerMs=0.12)
+    check(len(delivered5) == 2, 'two blocks: delivered %s' % delivered5)
+    print('5. only 2 blocks exist: delivered %d, ended at %.0f s (home rule needs 3)' % (len(delivered5), t5 / 1000))
+
+    print()
+    print('%d checks' % checks)
+    if failures:
+        print('%d FAILED:' % len(failures))
+        for f in failures[:30]:
+            print('  - ' + f)
+        sys.exit(1)
+    print('ALL PASSED')

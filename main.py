@@ -26,7 +26,7 @@ from behaviour.buttonPress import ButtonPress
 from behaviour.proximityDetector import ProximityDetector
 from behaviour.poleVote import PoleVote
 from behaviour.greenDetector import GreenDetector
-from mission.routeRunnerNew import Runner
+from mission.routeRunner import Runner
 from mission.tableGraph import TableGraph
 from mission.routeBuilder import RouteBuilder
 from mission.mission import Mission
