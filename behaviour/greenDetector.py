@@ -1,4 +1,4 @@
-from machine import ticks_diff
+from utime import ticks_diff
 
 class GreenDetector:
     def __init__(self, burstGapMs, burstsNeeded, maxSpanMs):
@@ -20,7 +20,7 @@ class GreenDetector:
                 self.bursts += 1
                 if self.bursts == 1:
                     self.firstBurst = now
-                self.lastEdge = now
-        if self.firstBurst is not None and (ticks_diff(now, self.firstBurst) > self.maxSpanMs) and (self.bursts < self.burstsNeeded):
+            self.lastEdge = now
+        if self.lastEdge is not None and (ticks_diff(now, self.firstBurst) > self.maxSpanMs) and (self.bursts < self.burstsNeeded):
             self.reset()
-        return self.bursts <= self.burstsNeeded
+        return self.bursts >= self.burstsNeeded 
