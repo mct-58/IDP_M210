@@ -41,7 +41,7 @@ class Runner:
 
     def _beginStep(self, now):
         if self.logSteps:
-            print(f'the time since run start is {ticks_diff(now, self.runStart)} and its step {self.stepIndex}. {self.route[self.stepIndex]}')
+            print('%7d ms  step %d start %s' % (ticks_diff(now, self.runStart), self.stepIndex, self.route[self.stepIndex]))
         self.stepStart = now
         self.junctionCount = 0
         self.lostSince = None
@@ -74,10 +74,21 @@ class Runner:
 
     def _nextStep(self, now):
         if self.logSteps:
-            print(f'{ticks_diff(now, self.runStart)} - step number {self.stepIndex} - step time is {ticks_diff(now, self.stepStart)}')
+            step = self.route[self.stepIndex]
+            extra = ''
+            if step[0] in ('check', 'approach'):
+                extra += ' outcome=' + str(self.objectOutcome)
+            if step[0] == 'identify':
+                extra += ' polarity=' + str(self.polarity)
+            if step[0] in ('approach', 'toEnd', 'toBox'):
+                extra += ' entryMs=' + str(self.entryMs) + ' entrySpeed=' + str(self.entrySpeed)
+            print('%7d ms  step %d done in %d ms%s' % (ticks_diff(now, self.runStart), self.stepIndex, ticks_diff(now, self.stepStart), extra))
+
         self.stepIndex += 1
         if self.stepIndex >= len(self.route):
             self.finished = True
+            if self.logSteps:
+                print('%7d ms  route complete' % ticks_diff(now, self.runStart))
         else:
             self._beginStep(now)
 
