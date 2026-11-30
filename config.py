@@ -33,7 +33,7 @@ FLASHING_AMBER_LED_PIN = 'LED'
 RED_LED_PIN = 3            # TODO
 GREEN_LED_PIN = 27          # TODO
 STATUS_LED_PIN = "LED"        # Pico's onboard LED
-IR_RECEIVER_PIN = 28        # TODO (top-deck stretch goal)
+IR_RECEIVER_PIN = 28        
 
 
 # ------------------------------------------------------- MOTORS & DRIVING ---

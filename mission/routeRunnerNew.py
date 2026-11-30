@@ -1,4 +1,3 @@
-from behaviour import greenDetector
 from utime import ticks_diff
 
 PACKAGE_STEPS = ('pickup', 'unload', 'grip', 'lift', 'lower', 'release')
@@ -6,7 +5,7 @@ PACKAGE_STEPS = ('pickup', 'unload', 'grip', 'lift', 'lower', 'release')
 class Runner:
     def __init__(self, route, follower, detector, turn, lineEndMs, packageHandler, entranceDetector,
      grippingDetector, backDetector, reverseTimeoutMs, poleVote, magnetReadMs, greenDetector, greenTimeoutMs, 
-     approachSpeedFrac=0.5, checkWindowMs=200):
+     approachSpeedFrac=0.5, checkWindowMs=200, logSteps=False):
         self.route = route
         self.follower = follower
         self.detector = detector
@@ -33,11 +32,16 @@ class Runner:
         self.checkWindowMs = checkWindowMs
         self.approachSpeedFrac = approachSpeedFrac
         self.reverseTimeoutMs = reverseTimeoutMs
+        self.logSteps = logSteps
+        self.runStart = None
 
     def start(self, now):
+        self.runStart = now
         self._beginStep(now)
 
     def _beginStep(self, now):
+        if self.logSteps:
+            print(f'the time since run start is {ticks_diff(now, self.runStart)} and its step {self.stepIndex}. {self.route[self.stepIndex]}')
         self.stepStart = now
         self.junctionCount = 0
         self.lostSince = None
@@ -69,6 +73,8 @@ class Runner:
             self.greenDetector.reset()
 
     def _nextStep(self, now):
+        if self.logSteps:
+            print(f'{ticks_diff(now, self.runStart)} - step number {self.stepIndex} - step time is {ticks_diff(now, self.stepStart)}')
         self.stepIndex += 1
         if self.stepIndex >= len(self.route):
             self.finished = True
