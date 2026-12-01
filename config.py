@@ -37,7 +37,7 @@ MOTOR_PWM_FREQ_HZ = 1000
 LEFT_MOTOR_REVERSED = True
 RIGHT_MOTOR_REVERSED = True
 LEFT_MOTOR_MIN_SPEED = 25     # deadband: lowest speed % that reliably turns the wheel
-RIGHT_MOTOR_MIN_SPEED = 25
+RIGHT_MOTOR_MIN_SPEED = 29
 
 BASE_SPEED = 85               # line-following speed, 0-100 (creeps use TURN_SPEED, approach uses the fraction below)
 TURN_SPEED = 80               # speed during creep and pivots, 0-100
@@ -90,7 +90,7 @@ APPROACH_END_CREEP_MS = 800   # approach: drive straight on this long after the 
 # ----------------------------------------------------- GRIPPER & LIFT -------
 GRIP_MIN_ANGLE = 30
 GRIP_MAX_ANGLE = 95
-GRIP_OPEN_ANGLE = 55          # TODO
+GRIP_OPEN_ANGLE = 60          # TODO
 GRIP_CLOSED_ANGLE = 85        # what worked on the table (82 was being clamped to the max of 75)
 
 LIFT_MIN_ANGLE = 0
