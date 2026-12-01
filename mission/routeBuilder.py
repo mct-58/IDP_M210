@@ -29,7 +29,12 @@ class RouteBuilder:
             return 'left'
         return None
 
-    def _count(self, runStart, runNodes, heading, label):
+    def _count(self, runStart, runNodes, heading):
+        # Count EVERY crossing (a node with a line to either side, box outline included)
+        # from the sensors to the target. Counting all of them, not just one side, means a
+        # crossing taken at an angle (read as left/right instead of both) can't throw the
+        # count off. Crossings already behind the sensors are skipped; one too close to
+        # the sensors to say whether it will be seen is refused (ValueError).
         prev = runStart
         count = 0
         runningD = 0
@@ -37,13 +42,12 @@ class RouteBuilder:
         for node in runNodes:
             desiredEdge = self.graph.edge(prev, node)
             runningD += desiredEdge[1]
-            if runningD <= (self.sensorOffsetMm - self.marginMm):
-                pass
-            elif runningD < (self.sensorOffsetMm + self.marginMm):
-                if self._label(node, heading) == label:
+            if self._label(node, heading) is not None:
+                if runningD <= (self.sensorOffsetMm - self.marginMm):
+                    pass
+                elif runningD < (self.sensorOffsetMm + self.marginMm):
                     raise ValueError
-            else:
-                if self._label(node, heading) == label:
+                else:
                     count += 1
 
             prev = node
@@ -102,19 +106,18 @@ class RouteBuilder:
                     label =  self._label(chunks[k][1][-1], chunks[k][2])
                     if label is None:
                         raise ValueError('No junction to count at ' + chunks[k][1][-1])
-                    count, distance = self._count(chunks[k][0], chunks[k][1], chunks[k][2], label)
+                    count, distance = self._count(chunks[k][0], chunks[k][1], chunks[k][2])
                     if count > 0:
-                        route.append(('follow', count, label))
+                        route.append(('follow', count, 'any'))
                         route.append(('drive', self.advanceMs, self.advanceSpeed))
                     else:
                         route.append(('drive', round(distance * self.advanceMs / self.sensorOffsetMm), self.advanceSpeed))
             else:
-                label =  self._label(chunks[k][1][-1], chunks[k][2])
-                count, distance = self._count(chunks[k][0], chunks[k][1], chunks[k][2], label)
+                count, distance = self._count(chunks[k][0], chunks[k][1], chunks[k][2])
                 nextHeading = chunks[k+1][2]
                 turnName = self._turnName((nextHeading - chunks[k][2]) % 4)
                 if count > 0:
-                    route.append(('follow', count, label))
+                    route.append(('follow', count, 'any'))
                     route.append(('turn', turnName))
                 else:
                     route.append(('drive', round(distance * self.advanceMs / self.sensorOffsetMm), self.advanceSpeed))

@@ -91,7 +91,7 @@ def drive(steps, node, h):
             for nb, d in ahead(node, h):
                 if d <= OFFSET + 5:
                     continue
-                if label(nb, h) == s[2]:
+                if label(nb, h) == s[2] or (s[2] == 'any' and label(nb, h) is not None):
                     seen += 1
                     if seen == s[1]:
                         stop = nb

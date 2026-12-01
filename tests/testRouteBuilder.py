@@ -193,7 +193,7 @@ def drive(steps, startNode, startHeading, stopError):
             count, side = step[1], step[2]
             assert sensorsOn is None, where + ': follow straight after a follow'
             assert count >= 1, where + ': follow with count < 1 never ends'
-            assert side in ('left', 'right', 'both'), where + ': bad side'
+            assert side in ('left', 'right', 'both', 'any'), where + ': bad side'
             sensorPos = SENSOR_OFFSET_MM + stopError
             seen = 0
             stopped = None
@@ -201,7 +201,7 @@ def drive(steps, startNode, startHeading, stopError):
                 if d <= sensorPos + TAPE_HALF_MM:
                     continue                      # behind or under the sensors at the start: never counted
                 assert drivable, where + ': drives along a non-drivable line to ' + nb
-                if sideLabel(nb, heading) == side:
+                if sideLabel(nb, heading) == side or (side == 'any' and sideLabel(nb, heading) is not None):
                     seen += 1
                     if seen == count:
                         stopped = nb
@@ -333,17 +333,18 @@ def testBuilder(builder):
 
 
 def testRegression(builder):
+    # counts are of EVERY crossing ('any'), box outline included (since 1 Dec)
     cases = [
         (['Start', 'StartBR', 'RC', 'RD1', 'RD2', 'RB1', 'RB2', 'RB3', 'RB31'], E,
-         [('follow', 1, 'left'), ('turn', 'left'), ('follow', 5, 'left'), ('turn', 'left')], W),
+         [('follow', 2, 'any'), ('turn', 'left'), ('follow', 5, 'any'), ('turn', 'left')], W),
         (['RB3', 'RB2', 'RB1', 'RD2', 'RD21'], W,
-         [('pivot', 'left'), ('follow', 2, 'right'), ('turn', 'right')], W),
+         [('pivot', 'left'), ('follow', 2, 'any'), ('turn', 'right')], W),
         (['RD2', 'RD1', 'RC', 'StartBR', 'Start'], W,
-         [('pivot', 'left'), ('follow', 2, 'right'), ('turn', 'right'), ('follow', 1, 'right'), ('drive', 860, 70)], W),
+         [('pivot', 'left'), ('follow', 2, 'any'), ('turn', 'right'), ('follow', 2, 'any'), ('drive', 860, 70)], W),
         (['RB1', 'RB2', 'RB21'], W,
          [('pivot', 'right'), ('drive', 619, 70), ('pivot', 'left')], W),   # 95 mm x 860 / 132
         (['Start', 'StartBL', 'LC', 'LD1', 'LD2', 'LB1', 'LB2', 'LB3', 'LB31'], W,
-         [('follow', 1, 'right'), ('turn', 'right'), ('follow', 5, 'right'), ('turn', 'right')], E),
+         [('follow', 2, 'any'), ('turn', 'right'), ('follow', 5, 'any'), ('turn', 'right')], E),
     ]
     for path, heading, expSteps, expHeading in cases:
         steps, final = builder.build(path, heading)
