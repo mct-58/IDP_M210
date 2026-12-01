@@ -1,5 +1,8 @@
 # ----------------------------------------------------------------- PINS -----
 # Drive motors (12 V connectors: left = motor 3/J39, right = motor 4/J40)
+from mission.routes import FOLLOW_TURN
+
+
 LEFT_MOTOR_DIR_PIN = 4
 LEFT_MOTOR_PWM_PIN = 5
 RIGHT_MOTOR_DIR_PIN = 7
@@ -121,4 +124,4 @@ EXIT_TIME_SCALE = 1.0         # TODO: scale the reverse out of a stub (tune so t
 LOOP_PERIOD_MS = 10
 RUN_TIME_MS = 350000          # backstop: stop if a run lasts longer than this
 LOG_STEPS = True              # print every step start/end (for diagnosing runs)
-TEST_ROUTE = None             # None = full Mission; or the name of a route in mission/routes.py to run just that
+TEST_ROUTE = 'FOLLOW_TURN'             # None = full Mission; or the name of a route in mission/routes.py to run just that
