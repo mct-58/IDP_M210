@@ -15,13 +15,10 @@ LINE_OUTER_RIGHT_PIN = 22
 GRIP_SERVO_PIN = 15
 LIFT_SERVO_PIN = 13
 
-# Distance sensors - one per I2C bus (both use address 0x29)
+# Front distance sensor (I2C0)
 TOF_FRONT_BUS = 0
 TOF_FRONT_SDA_PIN = 8
 TOF_FRONT_SCL_PIN = 9
-TOF_BACK_BUS = 1
-TOF_BACK_SDA_PIN = 10
-TOF_BACK_SCL_PIN = 11
 
 # Magnetic sensor - must be an ADC pin (26, 27 or 28)
 MAGNET_PIN = 27
@@ -81,14 +78,11 @@ MAGNET_READ_MS = 300          # identify: collect readings this long, then take 
 
 # ------------------------------------------------------- DISTANCE (ToF) -----
 TOF_FRONT_OFFSET_MM = 0       # TODO: subtracted from readings (ruler calibration)
-TOF_BACK_OFFSET_MM = 0        # TODO
 ENTRANCE_DETECT_MM = 250      # TODO: check step - anything closer than this at the bay mouth = a block
 BLOCK_DETECT_MM = 60          # TODO: approach step - stop and grip at this front reading
 BLOCK_CONFIRM_READINGS = 3    # consecutive new readings needed for either detection
 CHECK_WINDOW_MS = 200         # check step: how long to look before calling the bay empty
 APPROACH_SPEED_FRACTION = 0.5 # approach drives at BASE_SPEED x this
-BACK_DETECT_MM = 100          # reverseTo default (not used by the Mission; kept for test routes)
-REVERSE_TIMEOUT_MS = 1500     # reverseTo backstop
 
 
 # ----------------------------------------------------- GRIPPER & LIFT -------

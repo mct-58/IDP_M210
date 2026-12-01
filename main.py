@@ -51,7 +51,6 @@ gripper = Grip(Servo(config.GRIP_SERVO_PIN, config.GRIP_MIN_ANGLE, config.GRIP_M
 lifter = Lift(Servo(config.LIFT_SERVO_PIN, config.LIFT_MIN_ANGLE, config.LIFT_MAX_ANGLE),
               config.LIFT_UP_ANGLE, config.LIFT_DOWN_ANGLE)
 frontTof = ToF(config.TOF_FRONT_BUS, config.TOF_FRONT_SDA_PIN, config.TOF_FRONT_SCL_PIN, config.TOF_FRONT_OFFSET_MM)
-backTof = ToF(config.TOF_BACK_BUS, config.TOF_BACK_SDA_PIN, config.TOF_BACK_SCL_PIN, config.TOF_BACK_OFFSET_MM)
 magnet = MagnetSensor(config.MAGNET_PIN, config.MAGNETIC_DEAD_BAND_MV, config.MAGNET_INVERT)
 irReceiver = IrReceiver(config.IR_RECEIVER_PIN)
 startButton = Button(config.START_BUTTON_PIN, config.BUTTON_PRESSED_VALUE)
@@ -78,8 +77,6 @@ def makeRunner(route, now):
                     PackageHandler(config.GRIP_MOVE_MS, config.LIFT_MOVE_MS),
                     ProximityDetector(config.ENTRANCE_DETECT_MM, config.BLOCK_CONFIRM_READINGS),
                     ProximityDetector(config.BLOCK_DETECT_MM, config.BLOCK_CONFIRM_READINGS),
-                    ProximityDetector(config.BACK_DETECT_MM, config.BLOCK_CONFIRM_READINGS),
-                    config.REVERSE_TIMEOUT_MS,
                     PoleVote(), config.MAGNET_READ_MS,
                     GreenDetector(config.GREEN_BURST_GAP_MS, config.GREEN_BURSTS_NEEDED, config.GREEN_MAX_SPAN_MS),
                     config.GREEN_TIMEOUT_MS,
@@ -143,9 +140,8 @@ def runOnce():
 
         ol, il, ir, orr = lineSensors.read()
         frontNew = frontTof.update()
-        backNew = backTof.update()
         left, right = runner.update(ol, il, ir, orr, now,
-                                    frontNew, frontTof.latestReading, backNew, backTof.latestReading,
+                                    frontNew, frontTof.latestReading,
                                     magnet.read(), irReceiver.takeEdges())
         doPackageCommand(runner.packageCommand)
         driveTrain.drive(left, right)

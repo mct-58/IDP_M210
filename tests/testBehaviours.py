@@ -338,12 +338,12 @@ print('LineFollower       done')
 def makeRunner(route, log=False):
     return Runner(route, LineFollower(70, 0.5, 0.2), JunctionDetector(70), Turn(60, 860, 750, 5000, 1500), 100,
                   PackageHandler(900, 1000), ProximityDetector(250, 3), ProximityDetector(60, 3),
-                  ProximityDetector(100, 3), 1500, PoleVote(), 300, GreenDetector(250, 2, 2000), 20000,
+                  PoleVote(), 300, GreenDetector(250, 2, 2000), 20000,
                   0.5, 200, log)
 
 
 def world(**kw):
-    base = dict(ol=0, il=1, ir=1, orr=0, frontNew=False, frontDistance=None, backNew=False, backDistance=None,
+    base = dict(ol=0, il=1, ir=1, orr=0, frontNew=False, frontDistance=None,
                 magnetReading=None, irEdges=0)
     base.update(kw)
     return base
@@ -360,7 +360,7 @@ def run(route, inputs, endMs=30000):
         before = r.stepIndex
         w = inputs(t, r.stepIndex, t - r.stepStart)
         sp = r.update(w['ol'], w['il'], w['ir'], w['orr'], t, w['frontNew'], w['frontDistance'],
-                      w['backNew'], w['backDistance'], w['magnetReading'], w['irEdges'])
+                      w['magnetReading'], w['irEdges'])
         speeds.append((before, sp))
         if r.packageCommand:
             cmds.append(r.packageCommand)
@@ -434,11 +434,9 @@ check(sp[0][1] == (35.0, 35.0), 'runner approach: drives at half speed, got %s' 
 r, ends, _, _ = run([('approach',)], lambda t, i, dt: world(il=0, ir=0) if t >= 1200 else world())
 check(r.objectOutcome == 'empty' and r.entryMs == 1200 and ends == [1300], 'runner approach: empty when the line ends, got %s %s' % (r.objectOutcome, ends))
 
-# reverseTo: wall seen / timeout backstop
-r, ends, sp, _ = run([('reverseTo', 100, -40)], lambda t, i, dt: world(backNew=(t % 30 == 0), backDistance=max(0, 300 - t // 3)))
-check(len(ends) == 1 and ends[0] < 1500 and sp[0][1] == (-40, -40), 'runner reverseTo: stops at the wall, got %s' % ends)
-r, ends, _, _ = run([('reverseTo', 100, -40)], lambda t, i, dt: world(backNew=(t % 30 == 0), backDistance=500))
-check(ends == [1500], 'runner reverseTo: timeout at 1500, got %s' % ends)
+# reverseTo no longer exists (back ToF removed): it must stop the run like any unknown step
+r, ends, _, _ = run([('reverseTo', 100, -40)], lambda t, i, dt: world())
+check(r.finished and r.failed, 'runner: reverseTo is gone and must be treated as an unknown step')
 
 # identify: majority over magnetReadMs; polarity cleared at the start of identify and after release
 r, ends, _, _ = run([('identify',)], lambda t, i, dt: world(magnetReading=None if t % 30 == 0 else 'south'))
@@ -474,7 +472,7 @@ check(r.finished and r.failed is None, 'runner: a normal finish leaves failed as
 
 # every tuning route in mission/routes.py only uses steps the Runner knows
 import mission.routes as routes
-KNOWN = {'follow', 'turn', 'spin', 'pivot', 'toEnd', 'toBox', 'wait', 'drive', 'check', 'approach', 'reverseTo',
+KNOWN = {'follow', 'turn', 'spin', 'pivot', 'toEnd', 'toBox', 'wait', 'drive', 'check', 'approach',
          'identify', 'waitGreen'} | set(runnerModule.PACKAGE_STEPS)
 for name in dir(routes):
     if name.isupper():
