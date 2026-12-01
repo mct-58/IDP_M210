@@ -1,7 +1,3 @@
-# All tunable numbers and pin assignments. Only main.py (and the hardware check
-# scripts) read this file; every class is handed its values by main.
-# TODO = still to be confirmed or tuned on the robot / table.
-
 # ----------------------------------------------------------------- PINS -----
 # Drive motors (12 V connectors: left = motor 3/J39, right = motor 4/J40)
 LEFT_MOTOR_DIR_PIN = 4
@@ -28,15 +24,15 @@ TOF_BACK_SDA_PIN = 10
 TOF_BACK_SCL_PIN = 11
 
 # Magnetic sensor - must be an ADC pin (26, 27 or 28)
-MAGNET_PIN = 26
+MAGNET_PIN = 27
 
 # Start button, LEDs (via opto-isolators), IR receiver (TSOP4438, 38 kHz)
 START_BUTTON_PIN = 17         # TODO confirm wiring
-POWER_AMBER_LED_PIN = 2       # TODO
-FLASHING_AMBER_LED_PIN = 'LED'  # TODO: onboard LED as a stand-in until the real one is wired
-RED_LED_PIN = 3               # TODO
-GREEN_LED_PIN = 27            # TODO
-IR_RECEIVER_PIN = 28
+POWER_AMBER_LED_PIN = 'LED'       # TODO
+FLASHING_AMBER_LED_PIN = 19  # TODO: onboard LED as a stand-in until the real one is wired
+RED_LED_PIN = 14               # TODO
+GREEN_LED_PIN = 12            # TODO
+IR_RECEIVER_PIN = 10
 
 
 # ------------------------------------------------------- MOTORS & DRIVING ---
@@ -71,15 +67,15 @@ ROUTE_MARGIN_MM = 20          # junctions this close to the sensor offset are re
 
 
 # -------------------------------------------------- START BUTTON & LEDS -----
-BUTTON_PRESSED_VALUE = 1      # pin value when pressed (1 = wired to 3.3 V, 0 = wired to ground)
+BUTTON_PRESSED_VALUE = 0      # pin value when pressed (1 = wired to 3.3 V, 0 = wired to ground)
 BUTTON_DEBOUNCE_MS = 30
 LED_ON_VALUE = 1              # pin value that lights an LED through the opto (TODO: check wiring)
 AMBER_FLASH_PERIOD_MS = 500   # one full on+off cycle while operating
 
 
 # ------------------------------------------------------ MAGNETIC SENSOR -----
-MAGNETIC_DEAD_BAND_MV = 200   # TODO: between the no-block and block readings (checkMagnet)
-MAGNET_INVERT = False         # flip if north and south come out swapped
+MAGNETIC_DEAD_BAND_MV = 150   # TODO: between the no-block and block readings (checkMagnet)
+MAGNET_INVERT = True         # flip if north and south come out swapped
 MAGNET_READ_MS = 300          # identify: collect readings this long, then take the majority
 
 
@@ -101,7 +97,7 @@ GRIP_MAX_ANGLE = 75
 GRIP_OPEN_ANGLE = 60          # TODO
 GRIP_CLOSED_ANGLE = 75        # what worked on the table (82 was being clamped to the max of 75)
 
-LIFT_MIN_ANGLE = 30
+LIFT_MIN_ANGLE = 90
 LIFT_MAX_ANGLE = 230
 LIFT_UP_ANGLE = 150           # TODO (carrying height: block <= 30 mm off the ground)
 LIFT_DOWN_ANGLE = 40          # TODO
