@@ -41,6 +41,9 @@ class Runner:
         self.lastCmdAt = None
         self.retraceIndex = 0
         self.retraceStart = None
+        self.followLostAt = None      # follow: when both inner sensors went off (for the log)
+        self.followLostLogged = False
+        self.lastFront = None         # front ToF reading when approach stopped (for the log)
         self.logSteps = logSteps
         self.runStart = None
 
@@ -60,6 +63,8 @@ class Runner:
         self.junctionCount = 0
         self.lostSince = None
         self.endCreepStart = None
+        self.followLostAt = None
+        self.followLostLogged = False
         self.follower.reset()
         self.detector.reset()
         self.entranceDetector.reset()
@@ -96,7 +101,10 @@ class Runner:
             if step[0] in ('check', 'approach'):
                 extra += ' outcome=' + str(self.objectOutcome)
             if step[0] == 'identify':
-                extra += ' polarity=' + str(self.polarity)
+                extra += ' polarity=%s votes N%d S%d none%d' % (self.polarity, self.poleVote.northReadings,
+                                                               self.poleVote.southReadings, self.poleVote.noReadings)
+            if step[0] == 'approach' and self.objectOutcome == 'block':
+                extra += ' tof=' + str(self.lastFront)
             if step[0] in ('approach', 'toEnd', 'toBox'):
                 extra += ' entryMs=' + str(self.entryMs) + ' entrySpeed=' + str(self.entrySpeed)
             log('%7d ms  step %d done in %d ms%s' % (ticks_diff(now, self.runStart), self.stepIndex, ticks_diff(now, self.stepStart), extra))
@@ -145,10 +153,27 @@ class Runner:
 
         if step[0] == 'follow':
             speeds = self.follower.update(il, ir)
+            if self.logSteps:
+                if not il and not ir:
+                    if self.followLostAt is None:
+                        self.followLostAt = now
+                    elif not self.followLostLogged and ticks_diff(now, self.followLostAt) >= 200:
+                        log('%7d ms    line lost (both inner sensors off)' % ticks_diff(now, self.runStart))
+                        self.followLostLogged = True
+                else:
+                    if self.followLostLogged:
+                        log('%7d ms    line found again after %d ms' % (ticks_diff(now, self.runStart), ticks_diff(now, self.followLostAt)))
+                    self.followLostAt = None
+                    self.followLostLogged = False
             j = self.detector.update(ol, orr, now)
-            if j is not None and (j == step[2] or step[2] == 'any'):
-                self.junctionCount += 1
-                if self.junctionCount == step[1]:
+            if j is not None:
+                counted = j == step[2] or step[2] == 'any'
+                if counted:
+                    self.junctionCount += 1
+                if self.logSteps:
+                    log('%7d ms    junction %s %s (%d/%d)' % (ticks_diff(now, self.runStart), j,
+                        'counted' if counted else 'ignored, want ' + step[2], self.junctionCount, step[1]))
+                if counted and self.junctionCount == step[1]:
                     self._nextStep(now)
             return speeds
 
@@ -230,6 +255,7 @@ class Runner:
             speed = self.follower.baseSpeed * self.approachSpeedFrac
             block = self.grippingDetector.update(frontNew, frontDistance)
             if block:
+                self.lastFront = frontDistance
                 self.objectOutcome = 'block'
                 if self.endCreepStart is None:
                     self.entryMs = ticks_diff(now, self.stepStart)
@@ -256,6 +282,9 @@ class Runner:
             if ticks_diff(now, self.lostSince) >= self.lineEndMs:
                 if self.approachEndCreepMs > 0:
                     self.endCreepStart = now
+                    if self.logSteps:
+                        log('%7d ms    line ended after %d ms - creeping %d ms' % (ticks_diff(now, self.runStart),
+                            ticks_diff(self.lostSince, self.stepStart), self.approachEndCreepMs))
                     return (speed, speed)
                 self.objectOutcome = 'empty'
                 self.entryMs = ticks_diff(self.lostSince, self.stepStart)
