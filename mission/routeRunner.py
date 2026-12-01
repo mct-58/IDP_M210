@@ -1,6 +1,6 @@
 from utime import ticks_diff
 
-PACKAGE_STEPS = ('pickup', 'unload', 'grip', 'lift', 'lower', 'release')
+PACKAGE_STEPS = ('pickup', 'unload', 'grip', 'lift', 'lower', 'release', 'liftRack')
 
 class Runner:
     def __init__(self, route, follower, detector, turn, lineEndMs, packageHandler, entranceDetector,

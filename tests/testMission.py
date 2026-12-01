@@ -12,7 +12,13 @@
 #   - blocks go to the correct side, dummies are released and left, each layer
 #     stops being searched once its block is delivered, phase 2 re-searches;
 #   - the go-home rule only fires with >= MIN_FOR_HOME delivered, and the run
-#     always ends at Start.
+#     always ends at Start;
+#   - lift heights: upper-deck blocks are approached with the lift down and lifted after
+#     identify; lower-rack blocks are approached at rack height (liftRack at the mouth)
+#     and carried at it; blocks are released in a depot only with the lift down; a
+#     lower-rack dummy is released at rack height and the lift comes down only after the
+#     exit; the robot never drives the lines with the lift at the wrong height;
+#   - a bay whose route the translator refuses does not lose a pending stub exit.
 
 import sys
 import types
@@ -31,7 +37,7 @@ from mission import Mission
 N, E, S, W = 0, 1, 2, 3
 OFFSET, MARGIN, ADV_MS, ADV_SPEED = 132, 20, 860, 70
 SEARCH = ['upperLeft', 'upperRight', 'lowerLeft', 'lowerRight']
-KNOWN_STEPS = {'follow', 'turn', 'spin', 'pivot', 'drive', 'check', 'approach', 'grip', 'identify',
+KNOWN_STEPS = {'follow', 'turn', 'spin', 'pivot', 'drive', 'check', 'approach', 'grip', 'identify', 'liftRack',
                'lift', 'lower', 'release', 'toBox', 'waitGreen'}
 
 failures = []
@@ -120,17 +126,37 @@ class FakeRunner:
 
 
 DEPOT_ENDS = [d for ds in tableMap.DEPOTS.values() for d in ds]
+UPPER_ENDS = set(b for layer in tableMap.UPPER_LAYERS for b in tableMap.BAYS[layer])
+LOWER_ENDS = set(b for layer in tableMap.BAYS for b in tableMap.BAYS[layer]) - UPPER_ENDS
 
 
-def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, minForHome=3):
+class RefusingBuilder:
+    # wraps the real translator and refuses (ValueError) the first route ending at `refuse`
+    def __init__(self, builder, refuse):
+        self.builder = builder
+        self.refuse = refuse
+        self.refused = 0
+
+    def build(self, path, heading):
+        if path[-1] == self.refuse and self.refused == 0:
+            self.refused += 1
+            raise ValueError('refused for the test')
+        return self.builder.build(path, heading)
+
+
+def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, minForHome=3, refuse=None):
     graph = TableGraph(tableMap.EDGES)
     builder = RouteBuilder(graph, OFFSET, MARGIN, ADV_MS, ADV_SPEED)
+    if refuse:
+        builder = RefusingBuilder(builder, refuse)
     m = Mission(graph, builder, tableMap.BAYS, tableMap.DEPOTS, tableMap.START, tableMap.UPPER_LAYERS,
                 SEARCH, N, runLimitMs, 1.2, minForHome, 1.0)
     now = 0
     state = {'node': tableMap.START, 'h': N, 'waited': False}   # where the robot really is
     inStub = None
     carrying = None
+    source = None          # bay the carried block came from
+    lift = {'pos': 'down'}
     delivered = []
     remaining = dict(table)
     route = m.start(now)
@@ -163,6 +189,11 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
             k = s[0]
             if k in ('follow', 'turn', 'pivot', 'spin') or (k == 'drive' and s[2] > 0):
                 check(inStub is None, name + ': drives the lines while still inside stub %s' % inStub)
+                if carrying in ('north', 'south'):
+                    want = 'up' if source in UPPER_ENDS else 'rack'
+                else:
+                    want = 'down'
+                check(lift['pos'] == want, name + ': driving %s with the lift %s (should be %s)' % (s, lift['pos'], want))
                 segment.append(s)
                 continue
             flush()
@@ -174,22 +205,38 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
             elif k == 'check':
                 check(stubAhead == [m.targetBay], name + ': check at %s facing %s, target %s' % (node, 'NESW'[h], m.targetBay))
                 r.objectOutcome = 'block' if remaining.get(m.targetBay) else 'empty'
+            elif k == 'liftRack':
+                check(inStub is None and stubAhead and stubAhead[0] in LOWER_ENDS,
+                      name + ': liftRack not at a lower-rack mouth (at %s, stub %s)' % (node, stubAhead))
+                lift['pos'] = 'rack'
             elif k == 'approach':
                 inStub = stubAhead[0]
+                want = 'down' if inStub in UPPER_ENDS else 'rack'
+                check(lift['pos'] == want, name + ': approach into %s with the lift %s (should be %s)' % (inStub, lift['pos'], want))
                 r.objectOutcome = 'block' if remaining.get(inStub) else 'empty'
                 r.entryMs, r.entrySpeed = 900, 35
             elif k == 'grip':
                 carrying = remaining.get(inStub)
+                source = inStub
             elif k == 'identify':
                 r.polarity = None if carrying in (None, 'dummy') else carrying
             elif k == 'lift':
                 check(carrying in ('north', 'south'), name + ': lifting %s' % carrying)
-                remaining.pop(inStub, None)
+                check(source in UPPER_ENDS and lift['pos'] == 'down', name + ': lift for a %s block, lift %s' % (source, lift['pos']))
+                lift['pos'] = 'up'
+            elif k == 'lower':
+                check(inStub in DEPOT_ENDS or inStub is None, name + ': lowering inside bay %s' % inStub)
+                lift['pos'] = 'down'
             elif k == 'release':
                 if inStub in DEPOT_ENDS:
                     pole = [p for p in tableMap.DEPOTS if inStub in tableMap.DEPOTS[p]][0]
                     check(pole == carrying, name + ': %s block released in %s depot' % (carrying, pole))
+                    check(lift['pos'] == 'down', name + ': released in a depot with the lift %s' % lift['pos'])
                     delivered.append(carrying)
+                    remaining.pop(source, None)
+                else:
+                    want = 'down' if inStub in UPPER_ENDS else 'rack'
+                    check(lift['pos'] == want, name + ': released in bay %s with the lift %s (should be %s)' % (inStub, lift['pos'], want))
                 carrying = None
             elif k == 'toBox':
                 inStub = stubAhead[0] if stubAhead else None
@@ -237,6 +284,11 @@ if __name__ == '__main__':
     delivered5, m5, t5, pieces5 = play('two blocks', {'FB3L': 'north', 'RB51': 'south'}, runLimitMs=300000, mmPerMs=0.12)
     check(len(delivered5) == 2, 'two blocks: delivered %s' % delivered5)
     print('5. only 2 blocks exist: delivered %d, ended at %.0f s (home rule needs 3)' % (len(delivered5), t5 / 1000))
+
+    # route to FB1R refused right after a delivery (a depot exit is pending): the exit must survive
+    delivered6, m6, t6, pieces6 = play('refused bay', table, refuse='FB1R')
+    check(len(delivered6) == 4, 'refused bay: delivered %s' % delivered6)
+    print('6. a refused route keeps the pending exit: delivered %d in %d pieces' % (len(delivered6), pieces6))
 
     print()
     print('%d checks' % checks)
