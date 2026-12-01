@@ -51,7 +51,7 @@ LOST_TURN_FRACTION = 0.2      # inner wheel fraction when both inner sensors los
 
 # ---------------------------------------------------- JUNCTIONS & TURNS -----
 JUNCTION_CONFIRM_MS = 110     # outer sensor must see a line this long to count
-JUNCTION_ADVANCE_MS = 860     # creep after a junction so the axle reaches it (= one sensor offset)
+JUNCTION_ADVANCE_MS = 810     # creep after a junction so the axle reaches it (= one sensor offset)
 TURN_MIN_MS = 1000            # 90 deg turns at a junction: ignore line sensors this long
 PIVOT_MIN_MS = 1150           # pivots on the spot (start, after reversing out): ignore line sensors this long
 SPIN_MIN_MS = 2200            # 180 deg spins: ignore line sensors this long
