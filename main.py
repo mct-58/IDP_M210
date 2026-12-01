@@ -6,6 +6,8 @@
 
 import config
 from utime import ticks_ms, ticks_diff, sleep_ms
+import runLog
+from runLog import log
 from hardware.motorClass import Motor
 from hardware.driveTrainClass import DriveTrain
 from hardware.lineSensorsClass import LineSensors
@@ -124,6 +126,10 @@ def waitForPress():
 
 def runOnce():
     runStart = ticks_ms()
+    log('RUN  route=%s  BASE %d TURN %d  advance %d  confirm %d  turnMin %d pivotMin %d  exit x%.2f  blockDetect %d'
+        % (config.TEST_ROUTE or 'MISSION', config.BASE_SPEED, config.TURN_SPEED, config.JUNCTION_ADVANCE_MS,
+           config.JUNCTION_CONFIRM_MS, config.TURN_MIN_MS, config.PIVOT_MIN_MS, config.EXIT_TIME_SCALE,
+           config.BLOCK_DETECT_MM))
     if config.TEST_ROUTE:
         mission = None
         route = getattr(routes, config.TEST_ROUTE)
@@ -132,13 +138,15 @@ def runOnce():
         route = mission.start(runStart)
     if not route:
         return
+    if mission:
+        log('%7d ms  PIECE %s %s  %s' % (0, mission.pending, mission.targetBay, route))
     runner = makeRunner(route, runStart)
     flasher.start(runStart)
 
     while True:
         now = ticks_ms()
         if buttonPress.update(startButton.read(), now):
-            print('stopped by button')
+            log('%7d ms  stopped by button' % ticks_diff(now, runStart))
             return
 
         ol, il, ir, orr = lineSensors.read()
@@ -156,18 +164,19 @@ def runOnce():
         greenLed.set(polarity == 'south')
 
         if runner.failed:
-            print('run stopped: ' + runner.failed)
+            log('%7d ms  run stopped: %s' % (ticks_diff(now, runStart), runner.failed))
             return
 
         if runner.finished:
             route = mission.next(runner, now) if mission else None
             if route is None:
-                print('run complete')
+                log('%7d ms  run complete' % ticks_diff(now, runStart))
                 return
+            log('%7d ms  PIECE %s %s  %s' % (ticks_diff(now, runStart), mission.pending, mission.targetBay, route))
             runner = makeRunner(route, now)
 
         if ticks_diff(now, runStart) > config.RUN_TIME_MS:
-            print('backstop time reached')
+            log('%7d ms  backstop time reached' % ticks_diff(now, runStart))
             return
         elapsed = ticks_diff(ticks_ms(), now)
         if elapsed < config.LOOP_PERIOD_MS:
@@ -185,5 +194,6 @@ try:
         finally:
             stopEverything()
             flasher.stop()
+            runLog.save()       # robot is stopped: safe to write to flash now
 finally:
     stopEverything()

@@ -1,4 +1,5 @@
 from utime import ticks_diff
+from runLog import log
 
 PACKAGE_STEPS = ('pickup', 'unload', 'grip', 'lift', 'lower', 'release', 'liftRack')
 
@@ -42,7 +43,7 @@ class Runner:
 
     def _beginStep(self, now):
         if self.logSteps:
-            print('%7d ms  step %d start %s' % (ticks_diff(now, self.runStart), self.stepIndex, self.route[self.stepIndex]))
+            log('%7d ms  step %d start %s' % (ticks_diff(now, self.runStart), self.stepIndex, self.route[self.stepIndex]))
         self.stepStart = now
         self.junctionCount = 0
         self.lostSince = None
@@ -81,13 +82,13 @@ class Runner:
                 extra += ' polarity=' + str(self.polarity)
             if step[0] in ('approach', 'toEnd', 'toBox'):
                 extra += ' entryMs=' + str(self.entryMs) + ' entrySpeed=' + str(self.entrySpeed)
-            print('%7d ms  step %d done in %d ms%s' % (ticks_diff(now, self.runStart), self.stepIndex, ticks_diff(now, self.stepStart), extra))
+            log('%7d ms  step %d done in %d ms%s' % (ticks_diff(now, self.runStart), self.stepIndex, ticks_diff(now, self.stepStart), extra))
 
         self.stepIndex += 1
         if self.stepIndex >= len(self.route):
             self.finished = True
             if self.logSteps:
-                print('%7d ms  route complete' % ticks_diff(now, self.runStart))
+                log('%7d ms  route complete' % ticks_diff(now, self.runStart))
         else:
             self._beginStep(now)
 
@@ -221,7 +222,7 @@ class Runner:
                 self._nextStep(now)
                 return (0,0)
             if ticks_diff(now, self.stepStart) >= self.greenTimeoutMs:
-                print('no green seen - going anyway')
+                log('no green seen - going anyway')
                 self._nextStep(now)
                 return(0,0)
             return (0,0)

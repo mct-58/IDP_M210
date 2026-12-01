@@ -1,4 +1,5 @@
 from utime import ticks_diff
+from runLog import log
 
 
 class Mission:
@@ -124,7 +125,7 @@ class Mission:
                 # end of the line (= empty), and the pick branch below handles both
                 route = exits + self._goTo(bay) + self._pickSteps(bay)
             except ValueError as err:
-                print('route to %s refused (%s) - skipping it' % (bay, err))
+                log('route to %s refused (%s) - skipping it' % (bay, err))
                 self.node, self.heading, self.pieceMm = savedNode, savedHeading, savedMm
                 self.bayState[bay] = 'empty'
                 continue

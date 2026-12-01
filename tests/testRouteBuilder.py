@@ -432,7 +432,7 @@ print('3. build + simulated drive, every start, heading and goal, %d stop errors
 built, refusedOk = testBuilder(BUILDER)
 print('   %d routes built and driven, %d correctly refused (straight into a dead end, or a U-turn onto a line too short)' % (built, refusedOk))
 print('4. regression against the tested GRAB routes (reference offset %d) ...' % REFERENCE_OFFSET_MM)
-testRegression(RouteBuilder(GRAPH, REFERENCE_OFFSET_MM, MARGIN_MM, ADVANCE_MS, ADVANCE_SPEED))
+testRegression(RouteBuilder(GRAPH, REFERENCE_OFFSET_MM, MARGIN_MM, 860, 70))   # recorded at 132 mm, 860 ms, speed 70
 testEdgeCases(BUILDER)
 testSimulatorCatchesMistakes()
 print('5. sensor offsets the whole table is safe for ...')
