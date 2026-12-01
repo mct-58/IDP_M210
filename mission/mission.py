@@ -23,7 +23,7 @@ class Mission:
     # them backwards, negated, x EXIT_TIME_SCALE), done at the start of the following piece.
 
     def __init__(self, graph, builder, bays, depots, startNode, upperLayers, searchOrder, startHeading,
-                 runLimitMs, homeFactor, minForHome, exitTimeScale):
+                 runLimitMs, homeFactor, minForHome, exitTimeScale, exitTimeScaleUpper=None):
         self.graph = graph
         self.builder = builder
         self.bays = bays
@@ -34,7 +34,8 @@ class Mission:
         self.runLimitMs = runLimitMs
         self.homeFactor = homeFactor
         self.minForHome = minForHome
-        self.exitTimeScale = exitTimeScale
+        self.exitTimeScale = exitTimeScale            # lower-rack bays and depots
+        self.exitTimeScaleUpper = exitTimeScale if exitTimeScaleUpper is None else exitTimeScaleUpper   # deck bays
 
         self.upperBays = set()
         for layer in upperLayers:
@@ -70,7 +71,10 @@ class Mission:
         self.pieceMm = 0
 
         if self.pending == 'pick':
-            self._setExit(runner)
+            if self.targetBay in self.upperBays:
+                self._setExit(runner, self.exitTimeScaleUpper)
+            else:
+                self._setExit(runner, self.exitTimeScale)
             if runner.objectOutcome != 'block':
                 # approach reached the end of the line: the Runner stopped there, the jaws
                 # never closed; a lower-rack lift comes down after the exit
@@ -93,7 +97,7 @@ class Mission:
                     + [('toBox',), ('lower',), ('release',)])
 
         if self.pending == 'deliver':
-            self._setExit(runner)
+            self._setExit(runner, self.exitTimeScale)
             self.delivered += 1
             self.carrying = None
             self.bayState[self.targetBay] = 'delivered'
@@ -220,13 +224,13 @@ class Mission:
         return node.startswith('FB')
 
     # ------------------------------------------------------------- exits ----
-    def _setExit(self, runner):
+    def _setExit(self, runner, scale):
         # retrace the way in: the recorded wheel commands, last first, negated, time-scaled
         path = getattr(runner, 'entryPath', None)
         if not path:
             self.exit = None
         else:
-            self.exit = tuple((-l, -r, int(round(ms * self.exitTimeScale))) for l, r, ms in reversed(path))
+            self.exit = tuple((-l, -r, int(round(ms * scale))) for l, r, ms in reversed(path))
 
     def _exitSteps(self):
         steps = []

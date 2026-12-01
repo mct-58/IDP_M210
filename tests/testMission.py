@@ -309,6 +309,17 @@ if __name__ == '__main__':
     check(len(delivered6) == 4, 'refused bay: delivered %s' % delivered6)
     print('6. a refused route keeps the pending exit: delivered %d in %d pieces' % (len(delivered6), pieces6))
 
+    # deck exits use their own scale: one pick at FB1L with exitTimeScaleUpper 0.5
+    g2 = TableGraph(tableMap.EDGES)
+    m7 = Mission(g2, RouteBuilder(g2, OFFSET, MARGIN, ADV_MS, ADV_SPEED), tableMap.BAYS, tableMap.DEPOTS, tableMap.START,
+                 tableMap.UPPER_LAYERS, ['upperLeft', 'lowerLeft'], N, 10 ** 9, 1.2, 3, 1.0, 0.5)
+    m7.start(0)
+    fr = FakeRunner()
+    fr.objectOutcome, fr.entryPath = 'empty', [[35, 35, 1000], [35, 17, 200]]
+    nxt = m7.next(fr, 1000)
+    check(nxt[0] == ('retrace', ((-35, -17, 100), (-35, -35, 500))), '7. deck exit should be scaled by 0.5, got %s' % (nxt[0],))
+    print('7. deck bay exit uses EXIT_TIME_SCALE_UPPER')
+
     print()
     print('%d checks' % checks)
     if failures:

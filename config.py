@@ -111,12 +111,13 @@ GREEN_TIMEOUT_MS = 20000      # give up waiting and go anyway
 
 
 # -------------------------------------------------------------- MISSION -----
-SEARCH_ORDER = ['upperLeft', 'upperRight', 'lowerLeft', 'lowerRight']
+SEARCH_ORDER = ['lowerLeft', 'lowerRight', 'upperLeft', 'upperRight']   # lower racks first, then the deck
 START_HEADING = 0             # 0 = N: place the robot in the start box facing the ramp
 RUN_LIMIT_MS = 300000         # the 5-minute run
 HOME_FACTOR = 1.2             # go home when time left < this x estimated time for one more block
 MIN_FOR_HOME = 3              # only consider going home once this many are delivered
-EXIT_TIME_SCALE = 0.9         # TODO: scale the reverse out of a stub (tune so the axle lands on the junction)
+EXIT_TIME_SCALE = 0.9         # scale the retrace out of a lower bay or a depot (tune so the axle lands on the junction)
+EXIT_TIME_SCALE_UPPER = 0.7   # the same for deck bays
 
 
 # --------------------------------------------------------------- GENERAL ----
