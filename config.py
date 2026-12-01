@@ -88,7 +88,7 @@ APPROACH_SPEED_FRACTION = 0.5 # approach drives at BASE_SPEED x this
 # ----------------------------------------------------- GRIPPER & LIFT -------
 GRIP_MIN_ANGLE = 30
 GRIP_MAX_ANGLE = 95
-GRIP_OPEN_ANGLE = 50          # TODO
+GRIP_OPEN_ANGLE = 55          # TODO
 GRIP_CLOSED_ANGLE = 85        # what worked on the table (82 was being clamped to the max of 75)
 
 LIFT_MIN_ANGLE = 0
@@ -114,7 +114,7 @@ START_HEADING = 0             # 0 = N: place the robot in the start box facing t
 RUN_LIMIT_MS = 300000         # the 5-minute run
 HOME_FACTOR = 1.2             # go home when time left < this x estimated time for one more block
 MIN_FOR_HOME = 3              # only consider going home once this many are delivered
-EXIT_TIME_SCALE = 1.0         # TODO: scale the reverse out of a stub (tune so the axle lands on the junction)
+EXIT_TIME_SCALE = 0.7         # TODO: scale the reverse out of a stub (tune so the axle lands on the junction)
 
 
 # --------------------------------------------------------------- GENERAL ----
