@@ -158,6 +158,7 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
     state = {'node': tableMap.START, 'h': N, 'waited': False}   # where the robot really is
     inStub = None
     entered = [None]       # wheel path of the last stub entry (approach / toBox)
+    emptyBefore = [False]  # last piece's approach found nothing
     carrying = None
     source = None          # bay the carried block came from
     lift = {'pos': 'down'}
@@ -174,6 +175,9 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
         for s in route:
             check(isinstance(s, tuple) and s and s[0] in KNOWN_STEPS, name + ': bad step %r' % (s,))
         r = FakeRunner()
+        if emptyBefore[0]:
+            check(route[0][0] != 'release', name + ': release after an empty bay (jaws never closed)')
+            emptyBefore[0] = False
         segment = []
         mm = m.pieceMm
 
@@ -225,6 +229,9 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
                 r.entryMs, r.entrySpeed = 900, 35
                 r.entryPath = [[35, 35, 500], [35, 17, 100], [35, 35, 300]]
                 entered.append([tuple(x) for x in r.entryPath])
+                if r.objectOutcome == 'empty':
+                    emptyBefore[0] = True
+                    break            # the real Runner ends the piece here (no grip / identify)
             elif k == 'grip':
                 carrying = remaining.get(inStub)
                 source = inStub

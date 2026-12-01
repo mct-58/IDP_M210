@@ -71,13 +71,15 @@ class Mission:
 
         if self.pending == 'pick':
             self._setExit(runner)
-            if runner.objectOutcome != 'block' or runner.polarity is None:
-                # nothing gripped (approach reached the end of the line), or a dummy:
-                # open the jaws where we are; a lower-rack lift comes down after the exit
-                if runner.objectOutcome != 'block':
-                    self.bayState[self.targetBay] = 'empty'
-                else:
-                    self.bayState[self.targetBay] = 'dummy'
+            if runner.objectOutcome != 'block':
+                # approach reached the end of the line: the Runner stopped there, the jaws
+                # never closed; a lower-rack lift comes down after the exit
+                self.bayState[self.targetBay] = 'empty'
+                self.lowerAfterExit = self.targetBay not in self.upperBays
+                return self._searchOrHome(now)
+            if runner.polarity is None:
+                # a dummy (or the end wall of a deck bay): open the jaws where we are
+                self.bayState[self.targetBay] = 'dummy'
                 self.lowerAfterExit = self.targetBay not in self.upperBays
                 return [('release',)] + self._searchOrHome(now)
             self.pending = 'deliver'

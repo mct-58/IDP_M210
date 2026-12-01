@@ -481,6 +481,9 @@ check(r.objectOutcome == 'block' and r.entrySpeed == 35 and r.entryMs == ends[0]
 check(sp[0][1] == (35.0, 35.0), 'runner approach: drives at half speed, got %s' % (sp[0][1],))
 r, ends, _, _ = run([('approach',)], lambda t, i, dt: world(il=0, ir=0) if t >= 1200 else world())
 check(r.objectOutcome == 'empty' and r.entryMs == 1200 and ends == [1300], 'runner approach: empty when the line ends, got %s %s' % (r.objectOutcome, ends))
+r, ends, _, cmds = run([('approach',), ('grip',), ('identify',)], lambda t, i, dt: world(il=0, ir=0) if t >= 1200 else world())
+check(r.finished and r.stepIndex == 0 and cmds == [] and r.failed is None,
+      'runner approach: nothing found ends the piece - no grip, no identify, not a failure (step %d, cmds %s)' % (r.stepIndex, cmds))
 
 # approach with an end creep: the line ends 100 mm short of the block
 def creepRunner(route, creepMs):

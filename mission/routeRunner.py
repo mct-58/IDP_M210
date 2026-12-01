@@ -109,6 +109,13 @@ class Runner:
         else:
             self._beginStep(now)
 
+    def _endPiece(self, now, why):
+        # finish the route here: the steps after this one (grip, identify) are pointless
+        if self.logSteps:
+            log('%7d ms  step %d done in %d ms outcome=%s entryMs=%s - %s' % (ticks_diff(now, self.runStart), self.stepIndex,
+                ticks_diff(now, self.stepStart), self.objectOutcome, self.entryMs, why))
+        self.finished = True
+
     def update(self, ol, il, ir, orr, now, frontNew=False, frontDistance=None, magnetReading=None, irEdges=0):
         # the last entry-step command ran from lastCmdAt until now: add it to the path
         if self.lastCmd is not None:
@@ -237,7 +244,7 @@ class Runner:
                     self.objectOutcome = 'empty'
                     self.entryMs = ticks_diff(self.lostSince, self.stepStart) + self.approachEndCreepMs
                     self.entrySpeed = speed
-                    self._nextStep(now)
+                    self._endPiece(now, 'nothing found - rest of the piece skipped')
                     return (0,0)
                 return (speed, speed)
             if il or ir:
@@ -253,7 +260,7 @@ class Runner:
                 self.objectOutcome = 'empty'
                 self.entryMs = ticks_diff(self.lostSince, self.stepStart)
                 self.entrySpeed = speed
-                self._nextStep(now)
+                self._endPiece(now, 'nothing found - rest of the piece skipped')
             return (0,0)
 
         if step[0] == 'identify':
