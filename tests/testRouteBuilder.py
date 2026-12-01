@@ -41,7 +41,7 @@ SENSOR_OFFSET_MM = config.SENSOR_OFFSET_MM   # the same values main gives the tr
 MARGIN_MM = config.ROUTE_MARGIN_MM
 ADVANCE_MS = config.JUNCTION_ADVANCE_MS
 ADVANCE_SPEED = config.BASE_SPEED
-REFERENCE_OFFSET_MM = 132    # the regression cases below were recorded at this offset, 860 ms, speed 70
+REFERENCE_OFFSET_MM = 132    # the regression cases below were recorded at this offset
 
 STOP_ERRORS_MM = (-14, 0, 14)  # how far early/late a turn or stop may land
 TAPE_HALF_MM = 5               # half the tape width: a junction this close to the sensors is "under" them
@@ -432,7 +432,7 @@ print('3. build + simulated drive, every start, heading and goal, %d stop errors
 built, refusedOk = testBuilder(BUILDER)
 print('   %d routes built and driven, %d correctly refused (straight into a dead end, or a U-turn onto a line too short)' % (built, refusedOk))
 print('4. regression against the tested GRAB routes (reference offset %d) ...' % REFERENCE_OFFSET_MM)
-testRegression(RouteBuilder(GRAPH, REFERENCE_OFFSET_MM, MARGIN_MM, 860, 70))
+testRegression(RouteBuilder(GRAPH, REFERENCE_OFFSET_MM, MARGIN_MM, ADVANCE_MS, ADVANCE_SPEED))
 testEdgeCases(BUILDER)
 testSimulatorCatchesMistakes()
 print('5. sensor offsets the whole table is safe for ...')

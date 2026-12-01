@@ -39,8 +39,8 @@ RIGHT_MOTOR_REVERSED = True
 LEFT_MOTOR_MIN_SPEED = 25     # deadband: lowest speed % that reliably turns the wheel
 RIGHT_MOTOR_MIN_SPEED = 25
 
-BASE_SPEED = 80               # line-following speed, 0-100 (was 70; change JUNCTION_ADVANCE_MS with it)
-TURN_SPEED = 60               # speed during pivots and spins, 0-100 (the junction creep uses BASE_SPEED)
+BASE_SPEED = 70               # line-following speed, 0-100
+TURN_SPEED = 60               # speed during creep and pivots, 0-100
 
 
 # ------------------------------------------------ LINE SENSING & FOLLOWING ---
@@ -51,8 +51,7 @@ LOST_TURN_FRACTION = 0.2      # inner wheel fraction when both inner sensors los
 
 # ---------------------------------------------------- JUNCTIONS & TURNS -----
 JUNCTION_CONFIRM_MS = 70      # outer sensor must see a line this long to count
-JUNCTION_ADVANCE_MS = 753     # creep at BASE_SPEED after a junction so the axle reaches it (= one sensor offset);
-                              # used by BOTH the turn creep and the final drive. Was 860 at speed 70: scale ~ x 70/new speed
+JUNCTION_ADVANCE_MS = 860     # creep after a junction so the axle reaches it (= one sensor offset)
 TURN_MIN_MS = 750             # 90 deg turns/pivots: ignore line sensors this long
 SPIN_MIN_MS = 2200            # 180 deg spins: ignore line sensors this long
 TURN_TIMEOUT_MS = 5000        # give up on any turn after this long
