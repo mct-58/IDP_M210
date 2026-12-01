@@ -306,7 +306,7 @@ print('JunctionDetector   done')
 
 # ------------------------------------------------------------ Turn -----------
 def runTurn(mode, lineBackAt, end=6000, direction='left'):
-    tr = Turn(60, 860, 750, 5000, 1500)
+    tr = Turn(60, 70, 860, 750, 5000, 1500)
     tr.start(direction, 0, mode)
     first = None
     for t in range(0, end, 10):
@@ -321,7 +321,7 @@ def runTurn(mode, lineBackAt, end=6000, direction='left'):
 
 s, t, first = runTurn('junction', 1900)
 check(s == 'done' and t == 1900, 'turn: junction turn done when the line comes back, got %s at %s' % (s, t))
-check(first == (60, 60), 'turn: junction turn starts by driving forward (advance), got %s' % (first,))
+check(first == (70, 70), 'turn: junction turn creeps forward at the ADVANCE speed (same move as the final drive), got %s' % (first,))
 s, t, first = runTurn('pivot', 400)
 check(s == 'done' and t == 750, 'turn: a pivot ignores the line for TURN_MIN_MS (750), got %s at %s' % (s, t))
 check(first == (-60, 60), 'turn: left pivot = left wheel back, right forward, got %s' % (first,))
@@ -331,7 +331,7 @@ s, t, first = runTurn('spin', 800)
 check(s == 'done' and t == 1500, 'turn: a spin ignores the line for SPIN_MIN_MS (1500), got %s at %s' % (s, t))
 s, t, first = runTurn('pivot', None)
 check(s == 'timeout' and t == 5000, 'turn: no line = timeout at 5000, got %s at %s' % (s, t))
-tr = Turn(60, 860, 750, 5000, 1500)
+tr = Turn(60, 70, 860, 750, 5000, 1500)
 tr.start('left', 0, 'pivot')
 done = None
 for t in range(0, 3000, 10):
@@ -358,7 +358,7 @@ print('LineFollower       done')
 # A tiny world: each step gets a function t -> sensor inputs; the harness runs the
 # Runner at 10 ms ticks and records when each step ends.
 def makeRunner(route, log=False):
-    return Runner(route, LineFollower(70, 0.5, 0.2), JunctionDetector(70), Turn(60, 860, 750, 5000, 1500), 100,
+    return Runner(route, LineFollower(70, 0.5, 0.2), JunctionDetector(70), Turn(60, 70, 860, 750, 5000, 1500), 100,
                   PackageHandler(900, 1000), ProximityDetector(250, 3), ProximityDetector(60, 3),
                   PoleVote(), 300, GreenDetector(250, 2, 2000), 20000,
                   0.5, 200, log)

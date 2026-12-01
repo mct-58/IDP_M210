@@ -1,8 +1,11 @@
 from utime import ticks_diff
 
 class Turn:
-    def __init__(self, turnSpeed, advanceMs, minMs, timeoutMs, spinMinMs):
+    def __init__(self, turnSpeed, advanceSpeed, advanceMs, minMs, timeoutMs, spinMinMs):
+        # advanceSpeed + advanceMs must be the SAME move as the translator's final
+        # ('drive', advanceMs, advanceSpeed): both put the axle on the junction
         self.turnSpeed = turnSpeed
+        self.advanceSpeed = advanceSpeed
         self.advanceMs = advanceMs
         self.minMs = minMs
         self.timeoutMs = timeoutMs
@@ -38,7 +41,7 @@ class Turn:
                 self.phase = 'pivot'
                 self.phaseStart = now
             else:
-                return ('running', self.turnSpeed, self.turnSpeed)
+                return ('running', self.advanceSpeed, self.advanceSpeed)
         if self.phase == 'pivot':
             if not il and not ir:
                 self.seenOff = True
