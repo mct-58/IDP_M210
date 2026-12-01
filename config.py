@@ -40,7 +40,7 @@ LEFT_MOTOR_MIN_SPEED = 25     # deadband: lowest speed % that reliably turns the
 RIGHT_MOTOR_MIN_SPEED = 25
 
 BASE_SPEED = 85               # line-following speed, 0-100 (creeps use TURN_SPEED, approach uses the fraction below)
-TURN_SPEED = 70               # speed during creep and pivots, 0-100
+TURN_SPEED = 80               # speed during creep and pivots, 0-100
 
 
 # ------------------------------------------------ LINE SENSING & FOLLOWING ---
@@ -51,10 +51,10 @@ LOST_TURN_FRACTION = 0.2      # inner wheel fraction when both inner sensors los
 
 # ---------------------------------------------------- JUNCTIONS & TURNS -----
 JUNCTION_CONFIRM_MS = 110     # outer sensor must see a line this long to count
-JUNCTION_ADVANCE_MS = 810     # creep after a junction so the axle reaches it (= one sensor offset)
-TURN_MIN_MS = 1000            # 90 deg turns at a junction: ignore line sensors this long
-PIVOT_MIN_MS = 1150           # pivots on the spot (start, after reversing out): ignore line sensors this long
-SPIN_MIN_MS = 2200            # 180 deg spins: ignore line sensors this long
+JUNCTION_ADVANCE_MS = 709     # creep after a junction so the axle reaches it (= one sensor offset)
+TURN_MIN_MS = 875            # 90 deg turns at a junction: ignore line sensors this long
+PIVOT_MIN_MS = 1006           # pivots on the spot (start, after reversing out): ignore line sensors this long
+SPIN_MIN_MS = 1925            # 180 deg spins: ignore line sensors this long
 TURN_TIMEOUT_MS = 5000        # give up on any turn after this long
 LINE_END_MS = 100             # both inner sensors off this long = end of line
 
@@ -116,7 +116,7 @@ START_HEADING = 0             # 0 = N: place the robot in the start box facing t
 RUN_LIMIT_MS = 300000         # the 5-minute run
 HOME_FACTOR = 1.2             # go home when time left < this x estimated time for one more block
 MIN_FOR_HOME = 3              # only consider going home once this many are delivered
-EXIT_TIME_SCALE = 1.0         # TODO: scale the reverse out of a stub (tune so the axle lands on the junction)
+EXIT_TIME_SCALE = 0.9         # TODO: scale the reverse out of a stub (tune so the axle lands on the junction)
 
 
 # --------------------------------------------------------------- GENERAL ----
