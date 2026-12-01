@@ -29,6 +29,7 @@ BAY_CHECK = [
     ('turn', 'left'),
     ('follow', 5, 'left'),       # depots 1-2, bays 1-3
     ('turn', 'left'),            # into bay 3's line, axle on the junction
+    ('wait', 1000),               # settle 1 s before reading the ToF
     ('check',),
 ]
 
@@ -48,6 +49,7 @@ NEXT_BAY = BAY_CHECK + [
     ('pivot', 'right'),          # face north up the edge line
     ('drive', 654, 70),          # creep 95 mm: bay 4 is already behind the sensors
     ('pivot', 'left'),           # into bay 4's line
+    ('wait', 1000),               # settle 1 s before reading the ToF
     ('check',),
 ]
 
@@ -95,5 +97,6 @@ UPPER_BAY = [
     ('waitGreen',),
     ('follow', 4, 'both'),       # box front edge, deck lines 1-3
     ('turn', 'left'),            # into upper-left bay 3
+    ('wait', 1000),               # settle 1 s before reading the ToF
     ('check',),
 ]
