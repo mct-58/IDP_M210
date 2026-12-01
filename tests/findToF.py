@@ -13,8 +13,9 @@ import config
 TOF_ADDRESS = 0x29
 ID_REGISTER = 0xC0
 ID_VALUE = 0xEE
-I2C0_SDA, I2C0_SCL = (0, 4, 8, 12, 16, 20), (1, 5, 9, 13, 17, 21)
-I2C1_SDA, I2C1_SCL = (2, 6, 10, 14, 18, 26), (3, 7, 11, 15, 19, 27)
+# RP2040 I2C pins repeat every 4 GPIOs (GP23-25 and 29 are not on the header)
+I2C0_SDA, I2C0_SCL = (0, 4, 8, 12, 16, 20, 28), (1, 5, 9, 13, 17, 21)
+I2C1_SDA, I2C1_SCL = (2, 6, 10, 14, 18, 22, 26), (3, 7, 11, 15, 19, 27)
 PICO_GPIO = list(range(23)) + [26, 27, 28]       # 23-25 and 29 are internal
 
 
