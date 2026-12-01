@@ -121,4 +121,4 @@ EXIT_TIME_SCALE = 1.0         # TODO: scale the reverse out of a stub (tune so t
 LOOP_PERIOD_MS = 10
 RUN_TIME_MS = 350000          # backstop: stop if a run lasts longer than this
 LOG_STEPS = True              # print every step start/end (for diagnosing runs)
-TEST_ROUTE = 'FOLLOW_TURN'           # None = full Mission; or the name of a route in mission/routes.py to run just that
+TEST_ROUTE = 'BAY_CHECK'           # None = full Mission; or the name of a route in mission/routes.py to run just that
