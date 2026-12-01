@@ -16,16 +16,21 @@ from hardware.tof import ToF
 
 print("Building FRONT sensor (bus", config.TOF_FRONT_BUS, " SDA", config.TOF_FRONT_SDA_PIN,
       " SCL", config.TOF_FRONT_SCL_PIN, ")...")
+# (no SystemExit here: MicroPython swallows its message and just soft-reboots)
 try:
     front = ToF(config.TOF_FRONT_BUS, config.TOF_FRONT_SDA_PIN, config.TOF_FRONT_SCL_PIN, config.TOF_FRONT_OFFSET_MM)
+    print("FRONT OK")
 except Exception as e:
-    raise SystemExit("FRONT FAILED - not wired, or bus/pins don't match: " + str(e))
-print("FRONT OK")
+    front = None
+    print("FRONT FAILED - not wired, or bus/pins don't match:")
+    print("   ", repr(e))
+    print("OSError 19 (ENODEV) or 5 (EIO) = nothing answering on the bus: check SDA/SCL swapped,")
+    print("power/ground, the plug, and that the pins match TOF_FRONT_BUS.")
 
 count = 0
 lastPrint = ticks_ms()
 try:
-    while True:
+    while front is not None:
         now = ticks_ms()
         if front.update():
             count += 1
