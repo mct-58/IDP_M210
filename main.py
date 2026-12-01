@@ -124,6 +124,17 @@ def waitForPress():
         sleep_ms(config.LOOP_PERIOD_MS)
 
 
+def describe(route):
+    # route for the log, with a retrace shown as its size instead of every segment
+    out = []
+    for s in route:
+        if s[0] == 'retrace':
+            out.append("('retrace', %d segments, %d ms)" % (len(s[1]), sum(seg[2] for seg in s[1])))
+        else:
+            out.append(str(s))
+    return '[' + ', '.join(out) + ']'
+
+
 def runOnce():
     runStart = ticks_ms()
     log('RUN  route=%s  BASE %d TURN %d  advance %d  confirm %d  turnMin %d pivotMin %d  exit x%.2f  blockDetect %d'
@@ -139,7 +150,7 @@ def runOnce():
     if not route:
         return
     if mission:
-        log('%7d ms  PIECE %s %s  %s' % (0, mission.pending, mission.targetBay, route))
+        log('%7d ms  PIECE %s %s  %s' % (0, mission.pending, mission.targetBay, describe(route)))
     runner = makeRunner(route, runStart)
     flasher.start(runStart)
 
@@ -172,7 +183,7 @@ def runOnce():
             if route is None:
                 log('%7d ms  run complete' % ticks_diff(now, runStart))
                 return
-            log('%7d ms  PIECE %s %s  %s' % (ticks_diff(now, runStart), mission.pending, mission.targetBay, route))
+            log('%7d ms  PIECE %s %s  %s' % (ticks_diff(now, runStart), mission.pending, mission.targetBay, describe(route)))
             runner = makeRunner(route, now)
 
         if ticks_diff(now, runStart) > config.RUN_TIME_MS:

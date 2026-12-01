@@ -2,6 +2,8 @@ from utime import ticks_diff
 from runLog import log
 
 PACKAGE_STEPS = ('pickup', 'unload', 'grip', 'lift', 'lower', 'release', 'liftRack')
+ENTRY_STEPS = ('approach', 'toBox', 'toEnd')     # driving into a stub: the wheel commands are recorded so
+                                                 # the Mission can retrace the same path backwards to get out
 
 class Runner:
     def __init__(self, route, follower, detector, turn, lineEndMs, packageHandler, entranceDetector,
@@ -34,6 +36,11 @@ class Runner:
         self.approachSpeedFrac = approachSpeedFrac
         self.approachEndCreepMs = approachEndCreepMs   # approach: keep going straight this long after the line ends
         self.endCreepStart = None
+        self.entryPath = []           # [[left, right, ms], ...] commanded while driving into the stub
+        self.lastCmd = None           # last wheel command of an entry step, and when it was given
+        self.lastCmdAt = None
+        self.retraceIndex = 0
+        self.retraceStart = None
         self.logSteps = logSteps
         self.runStart = None
 
@@ -43,7 +50,12 @@ class Runner:
 
     def _beginStep(self, now):
         if self.logSteps:
-            log('%7d ms  step %d start %s' % (ticks_diff(now, self.runStart), self.stepIndex, self.route[self.stepIndex]))
+            step = self.route[self.stepIndex]
+            if step[0] == 'retrace':
+                shown = "('retrace', %d segments, %d ms)" % (len(step[1]), sum(seg[2] for seg in step[1]))
+            else:
+                shown = str(step)
+            log('%7d ms  step %d start %s' % (ticks_diff(now, self.runStart), self.stepIndex, shown))
         self.stepStart = now
         self.junctionCount = 0
         self.lostSince = None
@@ -55,6 +67,11 @@ class Runner:
         self.poleVote.reset()
     
         step = self.route[self.stepIndex]
+        if step[0] in ENTRY_STEPS:
+            self.entryPath = []
+        if step[0] == 'retrace':
+            self.retraceIndex = 0
+            self.retraceStart = now
         if step[0] == 'turn':
             self.turn.start(step[1], now, 'junction')
         if step[0] == 'spin':
@@ -93,6 +110,24 @@ class Runner:
             self._beginStep(now)
 
     def update(self, ol, il, ir, orr, now, frontNew=False, frontDistance=None, magnetReading=None, irEdges=0):
+        # the last entry-step command ran from lastCmdAt until now: add it to the path
+        if self.lastCmd is not None:
+            dt = ticks_diff(now, self.lastCmdAt)
+            l, r = self.lastCmd
+            if dt > 0 and (l != 0 or r != 0):
+                if self.entryPath and self.entryPath[-1][0] == l and self.entryPath[-1][1] == r:
+                    self.entryPath[-1][2] += dt
+                else:
+                    self.entryPath.append([l, r, dt])
+            self.lastCmd = None
+        recording = not self.finished and self.route[self.stepIndex][0] in ENTRY_STEPS
+        speeds = self._update(ol, il, ir, orr, now, frontNew, frontDistance, magnetReading, irEdges)
+        if recording:
+            self.lastCmd = speeds
+            self.lastCmdAt = now
+        return speeds
+
+    def _update(self, ol, il, ir, orr, now, frontNew, frontDistance, magnetReading, irEdges):
 
         if self.finished:
             self.packageCommand = None
@@ -149,6 +184,18 @@ class Runner:
                 self._nextStep(now)
                 return (0,0)
             return (step[2], step[2])
+
+        if step[0] == 'retrace':
+            # ('retrace', ((left, right, ms), ...)): play the segments in order (the Mission
+            # gives them already reversed and negated), each for its ms
+            segments = step[1]
+            while self.retraceIndex < len(segments) and ticks_diff(now, self.retraceStart) >= segments[self.retraceIndex][2]:
+                self.retraceStart += segments[self.retraceIndex][2]
+                self.retraceIndex += 1
+            if self.retraceIndex >= len(segments):
+                self._nextStep(now)
+                return (0, 0)
+            return (segments[self.retraceIndex][0], segments[self.retraceIndex][1])
 
         if step[0] in PACKAGE_STEPS:
             status, self.packageCommand = self.packageHandler.update(now)

@@ -18,9 +18,9 @@ class Mission:
     # rack is released at rack height (back on the shelf) and the lift is lowered only
     # after reversing out, so open jaws never come down inside the bay.
     #   home    : [exit] + route to Start
-    # Every piece ends with the axle on a junction or inside a stub; stub exits are a
-    # straight reverse of the measured entry (entryMs at entrySpeed), done at the
-    # start of the following piece.
+    # Every piece ends with the axle on a junction or inside a stub; stub exits retrace
+    # the way in (the Runner records the wheel commands of approach/toBox; the exit plays
+    # them backwards, negated, x EXIT_TIME_SCALE), done at the start of the following piece.
 
     def __init__(self, graph, builder, bays, depots, startNode, upperLayers, searchOrder, startHeading,
                  runLimitMs, homeFactor, minForHome, exitTimeScale):
@@ -219,17 +219,18 @@ class Mission:
 
     # ------------------------------------------------------------- exits ----
     def _setExit(self, runner):
-        if runner.entrySpeed is None or runner.entryMs <= 0:
+        # retrace the way in: the recorded wheel commands, last first, negated, time-scaled
+        path = getattr(runner, 'entryPath', None)
+        if not path:
             self.exit = None
         else:
-            self.exit = (round(runner.entryMs * self.exitTimeScale), runner.entrySpeed)
+            self.exit = tuple((-l, -r, int(round(ms * self.exitTimeScale))) for l, r, ms in reversed(path))
 
     def _exitSteps(self):
         steps = []
         if self.exit is not None:
-            ms, speed = self.exit
+            steps.append(('retrace', self.exit))
             self.exit = None
-            steps.append(('drive', ms, -speed))
         if self.lowerAfterExit:
             self.lowerAfterExit = False
             steps.append(('lower',))

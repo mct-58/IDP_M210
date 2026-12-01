@@ -116,7 +116,7 @@ START_HEADING = 0             # 0 = N: place the robot in the start box facing t
 RUN_LIMIT_MS = 300000         # the 5-minute run
 HOME_FACTOR = 1.2             # go home when time left < this x estimated time for one more block
 MIN_FOR_HOME = 3              # only consider going home once this many are delivered
-EXIT_TIME_SCALE = 0.7         # TODO: scale the reverse out of a stub (tune so the axle lands on the junction)
+EXIT_TIME_SCALE = 1.0         # TODO: scale the reverse out of a stub (tune so the axle lands on the junction)
 
 
 # --------------------------------------------------------------- GENERAL ----

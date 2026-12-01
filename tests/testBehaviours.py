@@ -521,6 +521,36 @@ r, ends, sp = runCreep(lambda t: world(il=0, ir=0) if 1200 <= t < 1250
                        else world(frontNew=(t % 30 == 0), frontDistance=max(40, 600 - (t - 2000) // 3) if t >= 2000 else 400))
 check(r.objectOutcome == 'block' and r.endCreepStart is None, 'approach creep: a short gap in the line is not the end')
 
+# entry recording + retrace: approach records the wheel commands it gave (merged into
+# segments, zero commands left out); a retrace step plays segments for their ms
+def steerWorld(t, i=None, dt=None):
+    # line under the left sensor for 300-500 ms (steer left), block reached at 1000
+    if 300 <= t < 500:
+        return world(il=1, ir=0)
+    return world(frontNew=(t >= 1000 and t % 30 == 0), frontDistance=30 if t >= 1000 else 400)
+
+
+r, ends, sp, _ = run([('approach',), ('grip',)], steerWorld)
+path = r.entryPath
+check(path and all(len(seg) == 3 for seg in path), 'record: entryPath is a list of [left, right, ms], got %s' % path)
+check(sum(seg[2] for seg in path) == ends[0] if ends else False, 'record: path covers the whole moving time (%s vs %s)' % (sum(seg[2] for seg in path), ends))
+check(any(seg[0] != seg[1] for seg in path), 'record: the steering correction is in the path')
+check(all(seg[0] != 0 or seg[1] != 0 for seg in path), 'record: stopped time is not recorded')
+check(r.entryPath == path, 'record: grip after approach leaves the path alone')
+segs = tuple((-l, -rr, ms) for l, rr, ms in reversed(path))
+r2, ends2, sp2, _ = run([('retrace', segs)], lambda t, i, dt: world())
+played = []
+for t, s in [(i * 10, x[1]) for i, x in enumerate(sp2)]:
+    if s != (0, 0):
+        if played and played[-1][0] == s:
+            played[-1][1] += 10
+        else:
+            played.append([s, 10])
+check([(s[0], s[1], ms) for s, ms in played] == list(segs), 'retrace: plays each segment for its ms, got %s vs %s' % (played, segs))
+check(ends2 == [sum(x[2] for x in segs)], 'retrace: ends after the total time, got %s' % ends2)
+r3, ends3, _, _ = run([('retrace', ())], lambda t, i, dt: world())
+check(r3.finished and ends3 == [0], 'retrace: an empty path ends at once')
+
 # reverseTo no longer exists (back ToF removed): it must stop the run like any unknown step
 r, ends, _, _ = run([('reverseTo', 100, -40)], lambda t, i, dt: world())
 check(r.finished and r.failed, 'runner: reverseTo is gone and must be treated as an unknown step')

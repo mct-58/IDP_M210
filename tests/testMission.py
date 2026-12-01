@@ -39,7 +39,7 @@ import config
 OFFSET, MARGIN = config.SENSOR_OFFSET_MM, config.ROUTE_MARGIN_MM          # same values main uses
 ADV_MS, ADV_SPEED = config.JUNCTION_ADVANCE_MS, config.TURN_SPEED
 SEARCH = ['upperLeft', 'upperRight', 'lowerLeft', 'lowerRight']
-KNOWN_STEPS = {'follow', 'turn', 'spin', 'pivot', 'drive', 'check', 'approach', 'grip', 'identify', 'liftRack',
+KNOWN_STEPS = {'follow', 'turn', 'spin', 'pivot', 'drive', 'retrace', 'check', 'approach', 'grip', 'identify', 'liftRack',
                'lift', 'lower', 'release', 'toBox', 'waitGreen'}
 
 failures = []
@@ -125,6 +125,7 @@ class FakeRunner:
         self.polarity = None
         self.entryMs = 0
         self.entrySpeed = None
+        self.entryPath = []
 
 
 DEPOT_ENDS = [d for ds in tableMap.DEPOTS.values() for d in ds]
@@ -156,6 +157,7 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
     now = 0
     state = {'node': tableMap.START, 'h': N, 'waited': False}   # where the robot really is
     inStub = None
+    entered = [None]       # wheel path of the last stub entry (approach / toBox)
     carrying = None
     source = None          # bay the carried block came from
     lift = {'pos': 'down'}
@@ -201,8 +203,11 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
             flush()
             node, h = state['node'], state['h']
             stubAhead = [e[0] for e in ADJ[node] if e[1] == h and len(ADJ[e[0]]) == 1]
-            if k == 'drive':                      # negative speed: exit reverse
-                check(inStub is not None, name + ': exit reverse with nothing to exit')
+            if k == 'retrace':                    # exit: the way in, backwards
+                check(inStub is not None, name + ': exit retrace with nothing to exit')
+                want = entered[-1]
+                check(list(s[1]) == [(-l, -rr, ms) for l, rr, ms in reversed(want)],
+                      name + ': retrace %s is not the entry %s backwards' % (s[1], want))
                 inStub = None
             elif k == 'check':
                 check(stubAhead == [m.targetBay], name + ': check at %s facing %s, target %s' % (node, 'NESW'[h], m.targetBay))
@@ -218,6 +223,8 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
                 check(lift['pos'] == want, name + ': approach into %s with the lift %s (should be %s)' % (inStub, lift['pos'], want))
                 r.objectOutcome = 'block' if remaining.get(inStub) else 'empty'
                 r.entryMs, r.entrySpeed = 900, 35
+                r.entryPath = [[35, 35, 500], [35, 17, 100], [35, 35, 300]]
+                entered.append([tuple(x) for x in r.entryPath])
             elif k == 'grip':
                 carrying = remaining.get(inStub)
                 source = inStub
@@ -245,6 +252,8 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
                 inStub = stubAhead[0] if stubAhead else None
                 check(inStub in DEPOT_ENDS, name + ': toBox not facing a depot')
                 r.entryMs, r.entrySpeed = 600, 70
+                r.entryPath = [[70, 70, 600]]
+                entered.append([tuple(x) for x in r.entryPath])
             elif k == 'waitGreen':
                 check(node == tableMap.START and inStub is None, name + ': waitGreen away from the start box (%s)' % node)
                 state['waited'] = True
