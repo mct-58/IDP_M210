@@ -17,7 +17,7 @@ LIFT_SERVO_PIN = 13
 
 # Front distance sensor (I2C0)
 TOF_FRONT_BUS = 0
-TOF_FRONT_SDA_PIN = 8
+TOF_FRONT_SDA_PIN = 28
 TOF_FRONT_SCL_PIN = 9
 
 # Magnetic sensor - must be an ADC pin (26, 27 or 28)
@@ -86,15 +86,15 @@ APPROACH_SPEED_FRACTION = 0.5 # approach drives at BASE_SPEED x this
 
 
 # ----------------------------------------------------- GRIPPER & LIFT -------
-GRIP_MIN_ANGLE = 40
+GRIP_MIN_ANGLE = 30
 GRIP_MAX_ANGLE = 75
-GRIP_OPEN_ANGLE = 60          # TODO
-GRIP_CLOSED_ANGLE = 75        # what worked on the table (82 was being clamped to the max of 75)
+GRIP_OPEN_ANGLE = 40          # TODO
+GRIP_CLOSED_ANGLE = 65        # what worked on the table (82 was being clamped to the max of 75)
 
-LIFT_MIN_ANGLE = 90
-LIFT_MAX_ANGLE = 230
-LIFT_UP_ANGLE = 150           # TODO (carrying height: block <= 30 mm off the ground)
-LIFT_DOWN_ANGLE = 40          # TODO
+LIFT_MIN_ANGLE = 0
+LIFT_MAX_ANGLE = 60
+LIFT_UP_ANGLE = 10           # TODO (carrying height: block <= 30 mm off the ground)
+LIFT_DOWN_ANGLE = 50          # TODO
 
 GRIP_MOVE_MS = 900            # TODO: time for the gripper to finish moving
 LIFT_MOVE_MS = 1000           # TODO: time for the lift to finish moving
