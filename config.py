@@ -111,7 +111,7 @@ GREEN_TIMEOUT_MS = 20000      # give up waiting and go anyway
 
 
 # -------------------------------------------------------------- MISSION -----
-SEARCH_ORDER = ['lowerRight']   # TUNING (full run is ['upperLeft', 'upperRight', 'lowerLeft', 'lowerRight'])
+SEARCH_ORDER = ['upperLeft', 'upperRight', 'lowerLeft', 'lowerRight']
 START_HEADING = 0             # 0 = N: place the robot in the start box facing the ramp
 RUN_LIMIT_MS = 300000         # the 5-minute run
 HOME_FACTOR = 1.2             # go home when time left < this x estimated time for one more block
