@@ -236,7 +236,7 @@ check(log == [(0, ('running', 'grip')), (900, ('running', 'lift')), (1900, ('don
       'package: pickup = grip, then lift after 900, done after 1000 more, got %s' % log)
 check(h.update(3000) == ('idle', None), 'package: idle again after done')
 for action, cmds in (('unload', ['lower', 'release']), ('grip', ['grip']), ('lift', ['lift']),
-                     ('lower', ['lower']), ('release', ['release'])):
+                     ('lower', ['lower']), ('release', ['release']), ('liftRack', ['liftRack'])):
     h.start(action, 0)
     got = []
     for t in range(0, 3000, 10):
@@ -258,6 +258,28 @@ try:
 except RuntimeError:
     pass
 print('PackageHandler     done')
+
+# ------------------------------------------------------------ Lift -----------
+from hardware.lifterClass import Lift
+
+
+class FakeServo:
+    def __init__(self):
+        self.angle = None
+
+    def setAngle(self, angle):
+        self.angle = angle
+
+
+fs = FakeServo()
+lifter = Lift(fs, 10, 50, 0)
+lifter.lift()
+check(fs.angle == 10, 'lift: lift() goes to the up angle')
+lifter.lower()
+check(fs.angle == 50, 'lift: lower() goes to the down angle')
+lifter.rack()
+check(fs.angle == 0, 'lift: rack() goes to the rack angle')
+print('Lift               done')
 
 # ------------------------------------------------------------ JunctionDetector
 def junctions(trace, confirm=70, armed=True):
@@ -447,9 +469,9 @@ r, ends, _, cmds = run([('identify',), ('release',)], lambda t, i, dt: world(mag
 check(r.polarity is None and cmds == ['release'], 'runner release: polarity cleared after release, got %s' % r.polarity)
 
 # package steps send the right commands and wait for them
-r, ends, _, cmds = run([('grip',), ('lift',), ('lower',), ('release',)], lambda t, i, dt: world())
-check(cmds == ['grip', 'lift', 'lower', 'release'], 'runner package: commands in order, got %s' % cmds)
-check(ends == [900, 1910, 2920, 3830], 'runner package: each waits its move time (lift..release start one tick after the previous ends), got %s' % ends)
+r, ends, _, cmds = run([('grip',), ('lift',), ('lower',), ('release',), ('liftRack',)], lambda t, i, dt: world())
+check(cmds == ['grip', 'lift', 'lower', 'release', 'liftRack'], 'runner package: commands in order, got %s' % cmds)
+check(ends == [900, 1910, 2920, 3830, 4840], 'runner package: each waits its move time (later steps start one tick after the previous ends), got %s' % ends)
 
 # waitGreen: goes at the 2nd burst; times out after GREEN_TIMEOUT_MS
 def irWorld(t, i, dt):

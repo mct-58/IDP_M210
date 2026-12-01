@@ -11,7 +11,8 @@ class PackageHandler:
         self.commandPending = False
         self.sequences = {'pickup' : (('grip', self.gripMoveMs), ('lift', self.liftMoveMs)),
          'unload' : (('lower', self.liftMoveMs), ('release', self.gripMoveMs)), 'grip' : (('grip', self.gripMoveMs),), 'lift' : (('lift', self.liftMoveMs),),
-         'lower' : (('lower' , self.liftMoveMs),), 'release' : (('release', self.gripMoveMs),)}
+         'lower' : (('lower' , self.liftMoveMs),), 'release' : (('release', self.gripMoveMs),),
+         'liftRack' : (('liftRack', self.liftMoveMs),)}
 
     def start(self, action, now):
         if self.steps is not None:

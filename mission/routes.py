@@ -32,14 +32,14 @@ BAY_CHECK = [
     ('check',),
 ]
 
-# Start -> bay 3 -> approach, grip, identify, lift. Put a block in bay 3 first.
-# Tunes: BLOCK_DETECT_MM, APPROACH_SPEED_FRACTION, GRIP/LIFT angles and move times, the magnet.
+# Start -> bay 3 (lower rack) -> liftRack, approach, grip, identify. Put a block in bay 3 first.
+# Tunes: LIFT_RACK_ANGLE, BLOCK_DETECT_MM, APPROACH_SPEED_FRACTION, GRIP angles, move times, the magnet.
 # The log prints entryMs: reverse that long at -entrySpeed to check EXIT_TIME_SCALE by hand.
 BAY_PICK = BAY_CHECK[:-1] + [
+    ('liftRack',),               # lower rack: raise to LIFT_RACK_ANGLE at the mouth, BEFORE driving in
     ('approach',),
     ('grip',),
-    ('identify',),
-    ('lift',),
+    ('identify',),               # no lift afterwards: lower-rack blocks are carried at rack height
 ]
 
 # Start -> check bay 3 -> hop to bay 4 and check it (the creep: drive + pivot, no line to count).

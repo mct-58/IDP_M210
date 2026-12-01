@@ -49,7 +49,7 @@ lineSensors = LineSensors(config.LINE_OUTER_LEFT_PIN, config.LINE_INNER_LEFT_PIN
 gripper = Grip(Servo(config.GRIP_SERVO_PIN, config.GRIP_MIN_ANGLE, config.GRIP_MAX_ANGLE),
                config.GRIP_CLOSED_ANGLE, config.GRIP_OPEN_ANGLE)
 lifter = Lift(Servo(config.LIFT_SERVO_PIN, config.LIFT_MIN_ANGLE, config.LIFT_MAX_ANGLE),
-              config.LIFT_UP_ANGLE, config.LIFT_DOWN_ANGLE)
+              config.LIFT_UP_ANGLE, config.LIFT_DOWN_ANGLE, config.LIFT_RACK_ANGLE)
 frontTof = ToF(config.TOF_FRONT_BUS, config.TOF_FRONT_SDA_PIN, config.TOF_FRONT_SCL_PIN, config.TOF_FRONT_OFFSET_MM)
 magnet = MagnetSensor(config.MAGNET_PIN, config.MAGNETIC_DEAD_BAND_MV, config.MAGNET_INVERT)
 irReceiver = IrReceiver(config.IR_RECEIVER_PIN)
@@ -100,6 +100,8 @@ def doPackageCommand(command):
         lifter.lift()
     elif command == 'lower':
         lifter.lower()
+    elif command == 'liftRack':
+        lifter.rack()
 
 
 def stopEverything():

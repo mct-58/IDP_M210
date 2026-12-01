@@ -9,8 +9,13 @@ class Mission:
     #
     # Pieces:
     #   search  : [exit] + route to the next bay + check        -> outcome block/empty
-    #   pick    : approach, grip, identify                       -> polarity / dummy
-    #   deliver : lift + exit + route to the depot + toBox, lower, release
+    #   pick    : [liftRack] approach, grip, identify            -> polarity / dummy
+    #   deliver : [lift] + exit + route to the depot + toBox, lower, release
+    # Lift heights: upper-deck blocks are gripped with the lift down, then lifted.
+    # Lower-rack blocks sit higher: the lift goes to rack height BEFORE approach and the
+    # block is carried at that height (no lift). A dummy / nothing gripped in a lower
+    # rack is released at rack height (back on the shelf) and the lift is lowered only
+    # after reversing out, so open jaws never come down inside the bay.
     #   home    : [exit] + route to Start
     # Every piece ends with the axle on a junction or inside a stub; stub exits are a
     # straight reverse of the measured entry (entryMs at entrySpeed), done at the
@@ -48,6 +53,7 @@ class Mission:
         self.targetBay = None
         self.pending = None
         self.exit = None
+        self.lowerAfterExit = False   # lift still at rack height after a lower-rack dummy/empty
         self.runStart = 0
         self.mmDone = 0
         self.pieceMm = 0
@@ -65,23 +71,31 @@ class Mission:
         if self.pending == 'search':
             if runner.objectOutcome == 'block':
                 self.pending = 'pick'
-                return [('approach',), ('grip',), ('identify',)]
+                if self.targetBay in self.upperBays:
+                    return [('approach',), ('grip',), ('identify',)]
+                return [('liftRack',), ('approach',), ('grip',), ('identify',)]
             self.bayState[self.targetBay] = 'empty'
             return self._searchOrHome(now)
 
         if self.pending == 'pick':
             self._setExit(runner)
-            if runner.objectOutcome != 'block':
-                # check saw something but approach reached the end of the line: nothing gripped
-                self.bayState[self.targetBay] = 'empty'
-                return [('release',)] + self._searchOrHome(now)
-            if runner.polarity is None:
-                self.bayState[self.targetBay] = 'dummy'
+            if runner.objectOutcome != 'block' or runner.polarity is None:
+                # nothing gripped (approach reached the end of the line), or a dummy:
+                # open the jaws where we are; a lower-rack lift comes down after the exit
+                if runner.objectOutcome != 'block':
+                    self.bayState[self.targetBay] = 'empty'
+                else:
+                    self.bayState[self.targetBay] = 'dummy'
+                self.lowerAfterExit = self.targetBay not in self.upperBays
                 return [('release',)] + self._searchOrHome(now)
             self.pending = 'deliver'
             self.carrying = runner.polarity
             depot = self.depots[runner.polarity][0]
-            return ([('lift',)] + self._exitSteps() + self._goTo(depot)
+            if self.targetBay in self.upperBays:
+                lift = [('lift',)]
+            else:
+                lift = []            # lower rack: already carrying at rack height
+            return (lift + self._exitSteps() + self._goTo(depot)
                     + [('toBox',), ('lower',), ('release',)])
 
         if self.pending == 'deliver':
@@ -99,6 +113,7 @@ class Mission:
 
     # ----------------------------------------------------------- choosing ---
     def _searchOrHome(self, now):
+        exits = self._exitSteps()     # taken once: a refused bay below must not lose the reverse
         while True:
             choice = self._nextBay()
             if choice is None and self.phase == 1:
@@ -107,13 +122,13 @@ class Mission:
                 self._clearForNextBlock()
                 choice = self._nextBay()
             if choice is None:
-                return self._home()
+                return self._home(exits)
             layer, bay = choice
             if self.delivered >= self.minForHome and not self._enoughTime(bay, now):
-                return self._home()
+                return self._home(exits)
             savedNode, savedHeading, savedMm = self.node, self.heading, self.pieceMm
             try:
-                route = self._exitSteps() + self._goTo(bay) + [('check',)]
+                route = exits + self._goTo(bay) + [('check',)]
             except ValueError as err:
                 print('route to %s refused (%s) - skipping it' % (bay, err))
                 self.node, self.heading, self.pieceMm = savedNode, savedHeading, savedMm
@@ -144,9 +159,9 @@ class Mission:
             if self.bayState[bay] != 'dummy':
                 self.bayState[bay] = 'unchecked'
 
-    def _home(self):
+    def _home(self, exits):
         self.pending = 'home'
-        route = self._exitSteps() + self._goTo(self.startNode)
+        route = exits + self._goTo(self.startNode)
         if not route:
             return None       # already standing on Start: nothing to do
         return route
@@ -210,8 +225,12 @@ class Mission:
             self.exit = (round(runner.entryMs * self.exitTimeScale), runner.entrySpeed)
 
     def _exitSteps(self):
-        if self.exit is None:
-            return []
-        ms, speed = self.exit
-        self.exit = None
-        return [('drive', ms, -speed)]
+        steps = []
+        if self.exit is not None:
+            ms, speed = self.exit
+            self.exit = None
+            steps.append(('drive', ms, -speed))
+        if self.lowerAfterExit:
+            self.lowerAfterExit = False
+            steps.append(('lower',))
+        return steps

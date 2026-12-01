@@ -95,6 +95,7 @@ LIFT_MIN_ANGLE = 0
 LIFT_MAX_ANGLE = 60
 LIFT_UP_ANGLE = 10           # TODO (carrying height: block <= 30 mm off the ground)
 LIFT_DOWN_ANGLE = 50          # TODO
+LIFT_RACK_ANGLE = LIFT_UP_ANGLE - 10   # lower racks: grip AND carry at this height (upper deck: grip down, then LIFT_UP)
 
 GRIP_MOVE_MS = 900            # TODO: time for the gripper to finish moving
 LIFT_MOVE_MS = 1000           # TODO: time for the lift to finish moving
