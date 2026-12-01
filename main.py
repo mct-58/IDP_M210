@@ -59,7 +59,7 @@ buttonPress = ButtonPress(config.BUTTON_DEBOUNCE_MS)
 flasher = Flasher(config.AMBER_FLASH_PERIOD_MS)
 graph = TableGraph(tableMap.EDGES)
 builder = RouteBuilder(graph, config.SENSOR_OFFSET_MM, config.ROUTE_MARGIN_MM,
-                       config.JUNCTION_ADVANCE_MS, config.BASE_SPEED)
+                       config.JUNCTION_ADVANCE_MS, config.TURN_SPEED)   # end creep = the turn creep (TURN_SPEED)
 
 gripper.release()
 lifter.lower()
@@ -72,7 +72,7 @@ def makeRunner(route, now):
                     LineFollower(config.BASE_SPEED, config.TURN_BIAS_FRACTION, config.LOST_TURN_FRACTION),
                     JunctionDetector(config.JUNCTION_CONFIRM_MS),
                     Turn(config.TURN_SPEED, config.JUNCTION_ADVANCE_MS, config.TURN_MIN_MS,
-                         config.TURN_TIMEOUT_MS, config.SPIN_MIN_MS),
+                         config.TURN_TIMEOUT_MS, config.SPIN_MIN_MS, config.PIVOT_MIN_MS),
                     config.LINE_END_MS,
                     PackageHandler(config.GRIP_MOVE_MS, config.LIFT_MOVE_MS),
                     ProximityDetector(config.ENTRANCE_DETECT_MM, config.BLOCK_CONFIRM_READINGS),

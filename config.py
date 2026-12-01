@@ -39,7 +39,7 @@ RIGHT_MOTOR_REVERSED = True
 LEFT_MOTOR_MIN_SPEED = 25     # deadband: lowest speed % that reliably turns the wheel
 RIGHT_MOTOR_MIN_SPEED = 25
 
-BASE_SPEED = 70               # line-following speed, 0-100
+BASE_SPEED = 85               # line-following speed, 0-100 (creeps use TURN_SPEED, approach uses the fraction below)
 TURN_SPEED = 70               # speed during creep and pivots, 0-100
 
 
@@ -52,7 +52,8 @@ LOST_TURN_FRACTION = 0.2      # inner wheel fraction when both inner sensors los
 # ---------------------------------------------------- JUNCTIONS & TURNS -----
 JUNCTION_CONFIRM_MS = 110     # outer sensor must see a line this long to count
 JUNCTION_ADVANCE_MS = 860     # creep after a junction so the axle reaches it (= one sensor offset)
-TURN_MIN_MS = 1000            # 90 deg turns/pivots: ignore line sensors this long
+TURN_MIN_MS = 1000            # 90 deg turns at a junction: ignore line sensors this long
+PIVOT_MIN_MS = 1150           # pivots on the spot (start, after reversing out): ignore line sensors this long
 SPIN_MIN_MS = 2200            # 180 deg spins: ignore line sensors this long
 TURN_TIMEOUT_MS = 5000        # give up on any turn after this long
 LINE_END_MS = 100             # both inner sensors off this long = end of line
@@ -79,10 +80,10 @@ MAGNET_READ_MS = 300          # identify: collect readings this long, then take 
 # ------------------------------------------------------- DISTANCE (ToF) -----
 TOF_FRONT_OFFSET_MM = 0       # TODO: subtracted from readings (ruler calibration)
 ENTRANCE_DETECT_MM = 400      # check step - anything closer than this at the bay mouth = a block (TODO: confirm vs neighbouring bays)
-BLOCK_DETECT_MM = 60          # TODO: approach step - stop and grip at this front reading
+BLOCK_DETECT_MM = 40          # TODO: approach step - stop and grip at this front reading
 BLOCK_CONFIRM_READINGS = 3    # consecutive new readings needed for either detection
 CHECK_WINDOW_MS = 200         # check step: how long to look before calling the bay empty
-APPROACH_SPEED_FRACTION = 0.5 # approach drives at BASE_SPEED x this
+APPROACH_SPEED_FRACTION = 0.41 # approach drives at BASE_SPEED x this (0.41 x 85 = 35, same as before)
 APPROACH_END_CREEP_MS = 800   # approach: drive straight on this long after the bay line ends (stops early at a block)
 
 

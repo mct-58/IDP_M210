@@ -348,6 +348,23 @@ for t in range(0, 3000, 10):
         done = t
         break
 check(done is None, 'turn: must see the line go OFF before it can finish (never left the start line)')
+tr = Turn(60, 860, 750, 5000, 1500, 1150)
+tr.start('left', 0, 'pivot')
+done = None
+for t in range(0, 3000, 10):
+    on = t < 200 or t >= 400
+    if tr.update(on, on, t)[0] == 'done':
+        done = t
+        break
+check(done == 1150, 'turn: a pivot uses its own ignore time (PIVOT_MIN_MS 1150), got %s' % done)
+tr.start('left', 0, 'junction')
+done = None
+for t in range(0, 4000, 10):
+    on = t < 900 or t >= 1100          # line goes off once the pivot part has started
+    if tr.update(on, on, t)[0] == 'done':
+        done = t
+        break
+check(done == 860 + 750, 'turn: a junction turn still uses TURN_MIN_MS after its creep, got %s' % done)
 print('Turn               done')
 
 # ------------------------------------------------------------ LineFollower ---

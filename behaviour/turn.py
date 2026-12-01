@@ -1,8 +1,9 @@
 from utime import ticks_diff
 
 class Turn:
-    def __init__(self, turnSpeed, advanceMs, minMs, timeoutMs, spinMinMs):
+    def __init__(self, turnSpeed, advanceMs, minMs, timeoutMs, spinMinMs, pivotMinMs=None):
         self.turnSpeed = turnSpeed
+        self.pivotMinMs = minMs if pivotMinMs is None else pivotMinMs   # pivots (e.g. after reversing out) ignore lines this long
         self.advanceMs = advanceMs
         self.minMs = minMs
         self.timeoutMs = timeoutMs
@@ -27,7 +28,7 @@ class Turn:
             self.activeMinMs = self.spinMinMs
         if mode == 'pivot':
             self.phase = 'pivot'
-            self.activeMinMs = self.minMs
+            self.activeMinMs = self.pivotMinMs
 
     def update(self, il, ir, now):
         if ticks_diff(now, self.turnStart) >= self.timeoutMs:

@@ -37,7 +37,7 @@ from mission import Mission
 N, E, S, W = 0, 1, 2, 3
 import config
 OFFSET, MARGIN = config.SENSOR_OFFSET_MM, config.ROUTE_MARGIN_MM          # same values main uses
-ADV_MS, ADV_SPEED = config.JUNCTION_ADVANCE_MS, config.BASE_SPEED
+ADV_MS, ADV_SPEED = config.JUNCTION_ADVANCE_MS, config.TURN_SPEED
 SEARCH = ['upperLeft', 'upperRight', 'lowerLeft', 'lowerRight']
 KNOWN_STEPS = {'follow', 'turn', 'spin', 'pivot', 'drive', 'check', 'approach', 'grip', 'identify', 'liftRack',
                'lift', 'lower', 'release', 'toBox', 'waitGreen'}

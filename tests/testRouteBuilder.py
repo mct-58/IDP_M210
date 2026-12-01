@@ -40,7 +40,7 @@ import config
 SENSOR_OFFSET_MM = config.SENSOR_OFFSET_MM   # the same values main gives the translator
 MARGIN_MM = config.ROUTE_MARGIN_MM
 ADVANCE_MS = config.JUNCTION_ADVANCE_MS
-ADVANCE_SPEED = config.BASE_SPEED
+ADVANCE_SPEED = config.TURN_SPEED
 REFERENCE_OFFSET_MM = 132    # the regression cases below were recorded at this offset
 
 STOP_ERRORS_MM = (-14, 0, 14)  # how far early/late a turn or stop may land
