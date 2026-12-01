@@ -59,7 +59,7 @@ LINE_END_MS = 100             # both inner sensors off this long = end of line
 
 
 # ------------------------------------------------- ROUTE TRANSLATOR ---------
-SENSOR_OFFSET_MM = 132        # TODO measure: axle centre -> line sensors. Must stay within 120-150
+SENSOR_OFFSET_MM = 125        # measured: axle centre -> line sensors. Must stay within 120-150
 ROUTE_MARGIN_MM = 20          # junctions this close to the sensor offset are refused as ambiguous
 
 
@@ -78,7 +78,7 @@ MAGNET_READ_MS = 300          # identify: collect readings this long, then take 
 
 # ------------------------------------------------------- DISTANCE (ToF) -----
 TOF_FRONT_OFFSET_MM = 0       # TODO: subtracted from readings (ruler calibration)
-ENTRANCE_DETECT_MM = 250      # TODO: check step - anything closer than this at the bay mouth = a block
+ENTRANCE_DETECT_MM = 400      # check step - anything closer than this at the bay mouth = a block (TODO: confirm vs neighbouring bays)
 BLOCK_DETECT_MM = 60          # TODO: approach step - stop and grip at this front reading
 BLOCK_CONFIRM_READINGS = 3    # consecutive new readings needed for either detection
 CHECK_WINDOW_MS = 200         # check step: how long to look before calling the bay empty
