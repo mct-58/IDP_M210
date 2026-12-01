@@ -40,7 +40,7 @@ LEFT_MOTOR_MIN_SPEED = 25     # deadband: lowest speed % that reliably turns the
 RIGHT_MOTOR_MIN_SPEED = 25
 
 BASE_SPEED = 70               # line-following speed, 0-100
-TURN_SPEED = 60               # speed during creep and pivots, 0-100
+TURN_SPEED = 70               # speed during creep and pivots, 0-100
 
 
 # ------------------------------------------------ LINE SENSING & FOLLOWING ---
