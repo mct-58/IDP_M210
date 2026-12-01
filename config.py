@@ -1,8 +1,5 @@
 # ----------------------------------------------------------------- PINS -----
 # Drive motors (12 V connectors: left = motor 3/J39, right = motor 4/J40)
-from mission.routes import FOLLOW_TURN
-
-
 LEFT_MOTOR_DIR_PIN = 4
 LEFT_MOTOR_PWM_PIN = 5
 RIGHT_MOTOR_DIR_PIN = 7

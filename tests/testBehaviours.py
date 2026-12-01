@@ -75,6 +75,15 @@ for name in ('hardware.VL53L0X', 'hardware.VL53L0X.VL53L0X'):
     m.VL53L0X = FakeVL53L0X
     sys.modules[name] = m
 
+# config.py must stay plain values: an import in it (VS Code auto-import) creates a
+# circular import with mission/routes.py, which imports config
+for lineNo, line in enumerate(open('config.py'), 1):
+    stripped = line.strip()
+    if stripped.startswith('import ') or stripped.startswith('from '):
+        print('FAILED: config.py line %d imports something: %s' % (lineNo, stripped))
+        print('Delete that line (probably a VS Code auto-import).')
+        sys.exit(1)
+
 from behaviour.buttonPress import ButtonPress
 from behaviour.flasher import Flasher
 from behaviour.proximityDetector import ProximityDetector
