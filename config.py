@@ -109,7 +109,7 @@ GREEN_TIMEOUT_MS = 20000      # give up waiting and go anyway
 
 
 # -------------------------------------------------------------- MISSION -----
-SEARCH_ORDER = ['upperLeft', 'upperRight', 'lowerLeft', 'lowerRight']
+SEARCH_ORDER = ['lowerRight']   # TUNING (full run is ['upperLeft', 'upperRight', 'lowerLeft', 'lowerRight'])
 START_HEADING = 0             # 0 = N: place the robot in the start box facing the ramp
 RUN_LIMIT_MS = 300000         # the 5-minute run
 HOME_FACTOR = 1.2             # go home when time left < this x estimated time for one more block
@@ -121,4 +121,4 @@ EXIT_TIME_SCALE = 1.0         # TODO: scale the reverse out of a stub (tune so t
 LOOP_PERIOD_MS = 10
 RUN_TIME_MS = 350000          # backstop: stop if a run lasts longer than this
 LOG_STEPS = True              # print every step start/end (for diagnosing runs)
-TEST_ROUTE = 'BAY_CHECK'           # None = full Mission; or the name of a route in mission/routes.py to run just that
+TEST_ROUTE = None          # None = full Mission; or the name of a route in mission/routes.py to run just that

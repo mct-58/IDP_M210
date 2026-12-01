@@ -212,6 +212,7 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
                       name + ': liftRack not at a lower-rack mouth (at %s, stub %s)' % (node, stubAhead))
                 lift['pos'] = 'rack'
             elif k == 'approach':
+                check(stubAhead == [m.targetBay], name + ': approach at %s facing %s, target %s' % (node, 'NESW'[h], m.targetBay))
                 inStub = stubAhead[0]
                 want = 'down' if inStub in UPPER_ENDS else 'rack'
                 check(lift['pos'] == want, name + ': approach into %s with the lift %s (should be %s)' % (inStub, lift['pos'], want))

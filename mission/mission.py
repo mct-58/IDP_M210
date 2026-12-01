@@ -8,8 +8,8 @@ class Mission:
     # tuples), or None when the run is over.
     #
     # Pieces:
-    #   search  : [exit] + route to the next bay + check        -> outcome block/empty
-    #   pick    : [liftRack] approach, grip, identify            -> polarity / dummy
+    #   pick    : [exit] + route to the next bay + [liftRack] approach, grip, identify
+    #             -> block (polarity / dummy) or empty (approach reached the end of the line)
     #   deliver : [lift] + exit + route to the depot + toBox, lower, release
     # Lift heights: upper-deck blocks are gripped with the lift down, then lifted.
     # Lower-rack blocks sit higher: the lift goes to rack height BEFORE approach and the
@@ -68,15 +68,6 @@ class Mission:
         self.mmDone += self.pieceMm
         self.pieceMm = 0
 
-        if self.pending == 'search':
-            if runner.objectOutcome == 'block':
-                self.pending = 'pick'
-                if self.targetBay in self.upperBays:
-                    return [('approach',), ('grip',), ('identify',)]
-                return [('liftRack',), ('approach',), ('grip',), ('identify',)]
-            self.bayState[self.targetBay] = 'empty'
-            return self._searchOrHome(now)
-
         if self.pending == 'pick':
             self._setExit(runner)
             if runner.objectOutcome != 'block' or runner.polarity is None:
@@ -128,7 +119,10 @@ class Mission:
                 return self._home(exits)
             savedNode, savedHeading, savedMm = self.node, self.heading, self.pieceMm
             try:
-                route = exits + self._goTo(bay) + [('check',)]
+                # no long-range check (the ToF can't tell a block from the back of the
+                # bay from the junction): drive in; approach stops at a block or at the
+                # end of the line (= empty), and the pick branch below handles both
+                route = exits + self._goTo(bay) + self._pickSteps(bay)
             except ValueError as err:
                 print('route to %s refused (%s) - skipping it' % (bay, err))
                 self.node, self.heading, self.pieceMm = savedNode, savedHeading, savedMm
@@ -136,8 +130,13 @@ class Mission:
                 continue
             self.targetLayer = layer
             self.targetBay = bay
-            self.pending = 'search'
+            self.pending = 'pick'
             return route
+
+    def _pickSteps(self, bay):
+        if bay in self.upperBays:
+            return [('approach',), ('grip',), ('identify',)]
+        return [('liftRack',), ('approach',), ('grip',), ('identify',)]
 
     def _nextBay(self):
         for layer in self.searchOrder:
