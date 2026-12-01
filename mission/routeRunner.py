@@ -5,7 +5,7 @@ PACKAGE_STEPS = ('pickup', 'unload', 'grip', 'lift', 'lower', 'release', 'liftRa
 class Runner:
     def __init__(self, route, follower, detector, turn, lineEndMs, packageHandler, entranceDetector,
      grippingDetector, poleVote, magnetReadMs, greenDetector, greenTimeoutMs, 
-     approachSpeedFrac=0.5, checkWindowMs=200, logSteps=False):
+     approachSpeedFrac=0.5, checkWindowMs=200, logSteps=False, approachEndCreepMs=0):
         self.route = route
         self.follower = follower
         self.detector = detector
@@ -31,6 +31,8 @@ class Runner:
         self.objectOutcome = None
         self.checkWindowMs = checkWindowMs
         self.approachSpeedFrac = approachSpeedFrac
+        self.approachEndCreepMs = approachEndCreepMs   # approach: keep going straight this long after the line ends
+        self.endCreepStart = None
         self.logSteps = logSteps
         self.runStart = None
 
@@ -44,6 +46,7 @@ class Runner:
         self.stepStart = now
         self.junctionCount = 0
         self.lostSince = None
+        self.endCreepStart = None
         self.follower.reset()
         self.detector.reset()
         self.entranceDetector.reset()
@@ -169,13 +172,26 @@ class Runner:
             return (0,0)
 
         if step[0] == 'approach':
+            speed = self.follower.baseSpeed * self.approachSpeedFrac
             block = self.grippingDetector.update(frontNew, frontDistance)
             if block:
                 self.objectOutcome = 'block'
-                self.entryMs = ticks_diff(now, self.stepStart)
-                self.entrySpeed = self.follower.baseSpeed * self.approachSpeedFrac
+                if self.endCreepStart is None:
+                    self.entryMs = ticks_diff(now, self.stepStart)
+                else:     # moving time = up to the line end + the creep so far (not the stopped wait)
+                    self.entryMs = ticks_diff(self.lostSince, self.stepStart) + ticks_diff(now, self.endCreepStart)
+                self.entrySpeed = speed
                 self._nextStep(now)
                 return (0,0)
+            if self.endCreepStart is not None:
+                # past the end of the line: straight on, ToF still watching, until the creep is used up
+                if ticks_diff(now, self.endCreepStart) >= self.approachEndCreepMs:
+                    self.objectOutcome = 'empty'
+                    self.entryMs = ticks_diff(self.lostSince, self.stepStart) + self.approachEndCreepMs
+                    self.entrySpeed = speed
+                    self._nextStep(now)
+                    return (0,0)
+                return (speed, speed)
             if il or ir:
                 self.lostSince = None
                 templ, tempr = self.follower.update(il, ir)
@@ -183,9 +199,12 @@ class Runner:
             if self.lostSince is None:
                 self.lostSince = now
             if ticks_diff(now, self.lostSince) >= self.lineEndMs:
+                if self.approachEndCreepMs > 0:
+                    self.endCreepStart = now
+                    return (speed, speed)
                 self.objectOutcome = 'empty'
                 self.entryMs = ticks_diff(self.lostSince, self.stepStart)
-                self.entrySpeed = self.follower.baseSpeed * self.approachSpeedFrac
+                self.entrySpeed = speed
                 self._nextStep(now)
             return (0,0)
 

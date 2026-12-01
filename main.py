@@ -80,7 +80,8 @@ def makeRunner(route, now):
                     PoleVote(), config.MAGNET_READ_MS,
                     GreenDetector(config.GREEN_BURST_GAP_MS, config.GREEN_BURSTS_NEEDED, config.GREEN_MAX_SPAN_MS),
                     config.GREEN_TIMEOUT_MS,
-                    config.APPROACH_SPEED_FRACTION, config.CHECK_WINDOW_MS, config.LOG_STEPS)
+                    config.APPROACH_SPEED_FRACTION, config.CHECK_WINDOW_MS, config.LOG_STEPS,
+                    config.APPROACH_END_CREEP_MS)
     runner.start(now)
     return runner
 

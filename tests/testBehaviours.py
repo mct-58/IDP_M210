@@ -465,6 +465,45 @@ check(sp[0][1] == (35.0, 35.0), 'runner approach: drives at half speed, got %s' 
 r, ends, _, _ = run([('approach',)], lambda t, i, dt: world(il=0, ir=0) if t >= 1200 else world())
 check(r.objectOutcome == 'empty' and r.entryMs == 1200 and ends == [1300], 'runner approach: empty when the line ends, got %s %s' % (r.objectOutcome, ends))
 
+# approach with an end creep: the line ends 100 mm short of the block
+def creepRunner(route, creepMs):
+    r = makeRunner(route)
+    r.approachEndCreepMs = creepMs
+    return r
+
+
+def runCreep(inputs, creepMs=800, endMs=6000):
+    r = creepRunner([('approach',)], creepMs)
+    r.start(0)
+    speeds, ends = [], []
+    for t in range(0, endMs, 10):
+        if r.finished:
+            break
+        w = inputs(t)
+        sp = r.update(w['ol'], w['il'], w['ir'], w['orr'], t, w['frontNew'], w['frontDistance'], w['magnetReading'], w['irEdges'])
+        speeds.append((t, sp))
+        if r.finished:
+            ends.append(t)
+    return r, ends, speeds
+
+
+# line ends at 1200; lineEndMs 100 -> creep starts at 1300; block seen (3 readings <= 60) at 1500
+r, ends, sp = runCreep(lambda t: world(il=0, ir=0, frontNew=(t >= 1300 and t % 30 == 0), frontDistance=50) if t >= 1200
+                       else world(frontNew=(t % 30 == 0), frontDistance=400))
+check(r.objectOutcome == 'block', 'approach creep: block found past the end of the line, got %s' % r.objectOutcome)
+check(all(s == (35.0, 35.0) for t, s in sp if 1300 <= t < ends[0]), 'approach creep: drives straight at approach speed past the line end')
+check(all(s == (0, 0) for t, s in sp if 1200 < t < 1300), 'approach creep: stopped while confirming the line end')
+check(r.entryMs == 1200 + (ends[0] - 1300), 'approach creep: entryMs = moving time (to line end + creep), got %s' % r.entryMs)
+# nothing there: empty after the full creep, entryMs = to line end + creep
+r, ends, sp = runCreep(lambda t: world(il=0, ir=0, frontNew=(t % 30 == 0), frontDistance=400) if t >= 1200
+                       else world(frontNew=(t % 30 == 0), frontDistance=400))
+check(r.objectOutcome == 'empty' and ends == [2100], 'approach creep: empty after 800 ms of creep (2100), got %s %s' % (r.objectOutcome, ends))
+check(r.entryMs == 2000, 'approach creep: empty entryMs = 1200 + 800, got %s' % r.entryMs)
+# the line comes back during the 100 ms confirm (a gap in the tape): no creep, keep following
+r, ends, sp = runCreep(lambda t: world(il=0, ir=0) if 1200 <= t < 1250
+                       else world(frontNew=(t % 30 == 0), frontDistance=max(40, 600 - (t - 2000) // 3) if t >= 2000 else 400))
+check(r.objectOutcome == 'block' and r.endCreepStart is None, 'approach creep: a short gap in the line is not the end')
+
 # reverseTo no longer exists (back ToF removed): it must stop the run like any unknown step
 r, ends, _, _ = run([('reverseTo', 100, -40)], lambda t, i, dt: world())
 check(r.finished and r.failed, 'runner: reverseTo is gone and must be treated as an unknown step')

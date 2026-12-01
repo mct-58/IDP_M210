@@ -83,6 +83,7 @@ BLOCK_DETECT_MM = 60          # TODO: approach step - stop and grip at this fron
 BLOCK_CONFIRM_READINGS = 3    # consecutive new readings needed for either detection
 CHECK_WINDOW_MS = 200         # check step: how long to look before calling the bay empty
 APPROACH_SPEED_FRACTION = 0.5 # approach drives at BASE_SPEED x this
+APPROACH_END_CREEP_MS = 800   # approach: drive straight on this long after the bay line ends (stops early at a block)
 
 
 # ----------------------------------------------------- GRIPPER & LIFT -------
