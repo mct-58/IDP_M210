@@ -42,8 +42,8 @@ RIGHT_MOTOR_REVERSED = True
 LEFT_MOTOR_MIN_SPEED = 25     # deadband: lowest speed % that reliably turns the wheel
 RIGHT_MOTOR_MIN_SPEED = 25
 
-BASE_SPEED = 70               # line-following speed, 0-100
-TURN_SPEED = 60               # speed during creep and pivots, 0-100
+BASE_SPEED = 80               # line-following speed, 0-100 (was 70; change JUNCTION_ADVANCE_MS with it)
+TURN_SPEED = 60               # speed during pivots and spins, 0-100 (the junction creep uses BASE_SPEED)
 
 
 # ------------------------------------------------ LINE SENSING & FOLLOWING ---
@@ -54,7 +54,8 @@ LOST_TURN_FRACTION = 0.2      # inner wheel fraction when both inner sensors los
 
 # ---------------------------------------------------- JUNCTIONS & TURNS -----
 JUNCTION_CONFIRM_MS = 70      # outer sensor must see a line this long to count
-JUNCTION_ADVANCE_MS = 860     # creep after a junction so the axle reaches it (= one sensor offset)
+JUNCTION_ADVANCE_MS = 753     # creep at BASE_SPEED after a junction so the axle reaches it (= one sensor offset);
+                              # used by BOTH the turn creep and the final drive. Was 860 at speed 70: scale ~ x 70/new speed
 TURN_MIN_MS = 750             # 90 deg turns/pivots: ignore line sensors this long
 SPIN_MIN_MS = 2200            # 180 deg spins: ignore line sensors this long
 TURN_TIMEOUT_MS = 5000        # give up on any turn after this long
@@ -124,4 +125,4 @@ EXIT_TIME_SCALE = 1.0         # TODO: scale the reverse out of a stub (tune so t
 LOOP_PERIOD_MS = 10
 RUN_TIME_MS = 350000          # backstop: stop if a run lasts longer than this
 LOG_STEPS = True              # print every step start/end (for diagnosing runs)
-TEST_ROUTE = 'FOLLOW_TURN'             # None = full Mission; or the name of a route in mission/routes.py to run just that
+TEST_ROUTE = 'FOLLOW_TURN'           # None = full Mission; or the name of a route in mission/routes.py to run just that
