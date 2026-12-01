@@ -88,7 +88,7 @@ APPROACH_SPEED_FRACTION = 0.5 # approach drives at BASE_SPEED x this
 # ----------------------------------------------------- GRIPPER & LIFT -------
 GRIP_MIN_ANGLE = 30
 GRIP_MAX_ANGLE = 95
-GRIP_OPEN_ANGLE = 40          # TODO
+GRIP_OPEN_ANGLE = 50          # TODO
 GRIP_CLOSED_ANGLE = 85        # what worked on the table (82 was being clamped to the max of 75)
 
 LIFT_MIN_ANGLE = 0
