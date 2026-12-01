@@ -36,10 +36,12 @@ from routeBuilder import RouteBuilder
 N, E, S, W = 0, 1, 2, 3
 NAME = 'NESW'
 
-SENSOR_OFFSET_MM = 132       # axle -> sensor line (re-measure on the robot)
-MARGIN_MM = 20               # translator's safety margin
-ADVANCE_MS = 860             # config.JUNCTION_ADVANCE_MS
-ADVANCE_SPEED = 70           # config.BASE_SPEED
+import config
+SENSOR_OFFSET_MM = config.SENSOR_OFFSET_MM   # the same values main gives the translator
+MARGIN_MM = config.ROUTE_MARGIN_MM
+ADVANCE_MS = config.JUNCTION_ADVANCE_MS
+ADVANCE_SPEED = config.BASE_SPEED
+REFERENCE_OFFSET_MM = 132    # the regression cases below were recorded at this offset
 
 STOP_ERRORS_MM = (-14, 0, 14)  # how far early/late a turn or stop may land
 TAPE_HALF_MM = 5               # half the tape width: a junction this close to the sensors is "under" them
@@ -339,7 +341,7 @@ def testRegression(builder):
         (['RD2', 'RD1', 'RC', 'StartBR', 'Start'], W,
          [('pivot', 'left'), ('follow', 2, 'right'), ('turn', 'right'), ('follow', 1, 'right'), ('drive', 860, 70)], W),
         (['RB1', 'RB2', 'RB21'], W,
-         [('pivot', 'right'), ('drive', 619, 70), ('pivot', 'left')], W),
+         [('pivot', 'right'), ('drive', 619, 70), ('pivot', 'left')], W),   # 95 mm x 860 / 132
         (['Start', 'StartBL', 'LC', 'LD1', 'LD2', 'LB1', 'LB2', 'LB3', 'LB31'], W,
          [('follow', 1, 'right'), ('turn', 'right'), ('follow', 5, 'right'), ('turn', 'right')], E),
     ]
@@ -368,8 +370,9 @@ def testSimulatorCatchesMistakes():
             check(result != (endNode, endHeading), 'simulator failed to catch: ' + why)
         except AssertionError:
             pass
-    creepHop = [('pivot', 'right'), ('drive', 619, 70), ('pivot', 'left')]
-    check(drive(creepHop, 'RB1', W, 0) == ('RB2', W), 'simulator: the 619 ms creep should land on RB2')
+    creepMs = int(round(95 * ADVANCE_MS / SENSOR_OFFSET_MM))
+    creepHop = [('pivot', 'right'), ('drive', creepMs, ADVANCE_SPEED), ('pivot', 'left')]
+    check(drive(creepHop, 'RB1', W, 0) == ('RB2', W), 'simulator: the %d ms creep should land on RB2' % creepMs)
     try:
         drive([('pivot', 'right'), ('follow', 1, 'left')], 'RB1', W, 0)
         fail('simulator failed to catch: following to a junction that is behind the sensors')
@@ -392,7 +395,7 @@ def testEdgeCases(builder):
 def offsetSweep():
     safe = []
     unsafe = {}
-    for offset in range(100, 181, 2):
+    for offset in range(100, 181):
         b = RouteBuilder(GRAPH, offset, MARGIN_MM, ADVANCE_MS, ADVANCE_SPEED)
         problem = None
         for startNode in DRIVABLE_NODES:
@@ -428,8 +431,8 @@ testShortestPath(GRAPH)
 print('3. build + simulated drive, every start, heading and goal, %d stop errors each ...' % len(STOP_ERRORS_MM))
 built, refusedOk = testBuilder(BUILDER)
 print('   %d routes built and driven, %d correctly refused (straight into a dead end, or a U-turn onto a line too short)' % (built, refusedOk))
-print('4. regression against the tested GRAB routes ...')
-testRegression(BUILDER)
+print('4. regression against the tested GRAB routes (reference offset %d) ...' % REFERENCE_OFFSET_MM)
+testRegression(RouteBuilder(GRAPH, REFERENCE_OFFSET_MM, MARGIN_MM, ADVANCE_MS, ADVANCE_SPEED))
 testEdgeCases(BUILDER)
 testSimulatorCatchesMistakes()
 print('5. sensor offsets the whole table is safe for ...')
@@ -438,7 +441,7 @@ if safe:
     runs = []
     lo = prev = safe[0]
     for v in safe[1:] + [None]:
-        if v is None or v != prev + 2:
+        if v is None or v != prev + 1:
             runs.append('%d-%d' % (lo, prev))
             if v is not None:
                 lo = v
