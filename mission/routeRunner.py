@@ -4,7 +4,7 @@ PACKAGE_STEPS = ('pickup', 'unload', 'grip', 'lift', 'lower', 'release')
 
 class Runner:
     def __init__(self, route, follower, detector, turn, lineEndMs, packageHandler, entranceDetector,
-     grippingDetector, backDetector, reverseTimeoutMs, poleVote, magnetReadMs, greenDetector, greenTimeoutMs, 
+     grippingDetector, poleVote, magnetReadMs, greenDetector, greenTimeoutMs, 
      approachSpeedFrac=0.5, checkWindowMs=200, logSteps=False):
         self.route = route
         self.follower = follower
@@ -13,7 +13,6 @@ class Runner:
         self.packageHandler = packageHandler
         self.entranceDetector = entranceDetector
         self.grippingDetector = grippingDetector
-        self.backDetector = backDetector
         self.poleVote = poleVote
         self.greenDetector = greenDetector
         self.magnetReadMs = magnetReadMs
@@ -32,7 +31,6 @@ class Runner:
         self.objectOutcome = None
         self.checkWindowMs = checkWindowMs
         self.approachSpeedFrac = approachSpeedFrac
-        self.reverseTimeoutMs = reverseTimeoutMs
         self.logSteps = logSteps
         self.runStart = None
 
@@ -50,7 +48,6 @@ class Runner:
         self.detector.reset()
         self.entranceDetector.reset()
         self.grippingDetector.reset()
-        self.backDetector.reset()
         self.poleVote.reset()
     
         step = self.route[self.stepIndex]
@@ -66,8 +63,6 @@ class Runner:
             self.packageHandler.start(step[0], now)
         if step[0] == 'check' or (step[0] == 'approach'):
             self.objectOutcome = None
-        if step[0] == 'reverseTo':
-            self.backDetector.setDist(step[1])
         if step[0] == 'identify':
             self.polarity = None
         if step[0] == 'waitGreen':
@@ -93,7 +88,7 @@ class Runner:
         else:
             self._beginStep(now)
 
-    def update(self, ol, il, ir, orr, now, frontNew=False, frontDistance=None, backNew=False, backDistance=None, magnetReading=None, irEdges=0):
+    def update(self, ol, il, ir, orr, now, frontNew=False, frontDistance=None, magnetReading=None, irEdges=0):
 
         if self.finished:
             self.packageCommand = None
@@ -194,16 +189,6 @@ class Runner:
                 self._nextStep(now)
             return (0,0)
 
-        if step[0] == 'reverseTo':
-            wall = self.backDetector.update(backNew, backDistance)
-            if wall:
-                self._nextStep(now)
-                return (0,0)
-            if ticks_diff(now, self.stepStart) >= self.reverseTimeoutMs:
-                self._nextStep(now)
-                return (0,0)
-            return (step[2], step[2])
-        
         if step[0] == 'identify':
             if ticks_diff(now, self.stepStart) <= self.magnetReadMs:
                 self.poleVote.add(magnetReading)
