@@ -554,6 +554,32 @@ check(ends2 == [sum(x[2] for x in segs)], 'retrace: ends after the total time, g
 r3, ends3, _, _ = run([('retrace', ())], lambda t, i, dt: world())
 check(r3.finished and ends3 == [0], 'retrace: an empty path ends at once')
 
+# fast-then-slow approach: 0.8 x 70 = 56 until the ToF sees <= 150, then 0.5 x 70 = 35
+def fastRun(inputs):
+    r = makeRunner([('approach',), ('grip',)])
+    r.approachFastFrac, r.approachSlowMm = 0.8, 150
+    r.start(0)
+    out = []
+    for t in range(0, 6000, 10):
+        if r.finished or r.stepIndex > 0:
+            break
+        w = inputs(t)
+        out.append((t, r.update(w['ol'], w['il'], w['ir'], w['orr'], t, w['frontNew'], w['frontDistance'], w['magnetReading'], w['irEdges'])))
+    return r, out
+
+
+r, out = fastRun(lambda t: world(frontNew=(t % 30 == 0), frontDistance=max(30, 400 - t // 5)))
+fast = [s for t, s in out if t < 1200]
+slow = [s for t, s in out if 1300 <= t and s != (0, 0)]
+check(fast and all(s == (56.0, 56.0) for s in fast), 'approach fast: starts at 0.8 x base, got %s' % fast[:3])
+check(slow and all(s == (35.0, 35.0) for s in slow), 'approach slow: 0.5 x base once tof <= 150, got %s' % slow[:3])
+check(r.objectOutcome == 'block', 'approach fast/slow: still stops at the block')
+check(any(seg[0] == 56.0 for seg in r.entryPath) and any(seg[0] == 35.0 for seg in r.entryPath),
+      'approach fast/slow: the recorded path has both speeds (exit retraces both), got %s' % r.entryPath)
+r, out = fastRun(lambda t: world(il=0, ir=0, frontNew=(t % 30 == 0), frontDistance=400) if t >= 1000 else world(frontNew=(t % 30 == 0), frontDistance=400))
+check(r.objectOutcome is None or r.objectOutcome == 'empty', 'approach fast: nothing seen -> no block')
+check(all(s in ((56.0, 56.0), (0, 0), (35.0, 35.0)) for t, s in out), 'approach fast: line end creep at the slow speed')
+
 # reverseTo no longer exists (back ToF removed): it must stop the run like any unknown step
 r, ends, _, _ = run([('reverseTo', 100, -40)], lambda t, i, dt: world())
 check(r.finished and r.failed, 'runner: reverseTo is gone and must be treated as an unknown step')

@@ -83,7 +83,7 @@ def makeRunner(route, now):
                     GreenDetector(config.GREEN_BURST_GAP_MS, config.GREEN_BURSTS_NEEDED, config.GREEN_MAX_SPAN_MS),
                     config.GREEN_TIMEOUT_MS,
                     config.APPROACH_SPEED_FRACTION, config.CHECK_WINDOW_MS, config.LOG_STEPS,
-                    config.APPROACH_END_CREEP_MS)
+                    config.APPROACH_END_CREEP_MS, config.APPROACH_FAST_FRACTION, config.APPROACH_SLOW_MM)
     runner.start(now)
     return runner
 

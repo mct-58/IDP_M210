@@ -8,7 +8,8 @@ ENTRY_STEPS = ('approach', 'toBox', 'toEnd')     # driving into a stub: the whee
 class Runner:
     def __init__(self, route, follower, detector, turn, lineEndMs, packageHandler, entranceDetector,
      grippingDetector, poleVote, magnetReadMs, greenDetector, greenTimeoutMs, 
-     approachSpeedFrac=0.5, checkWindowMs=200, logSteps=False, approachEndCreepMs=0):
+     approachSpeedFrac=0.5, checkWindowMs=200, logSteps=False, approachEndCreepMs=0,
+     approachFastFrac=None, approachSlowMm=0):
         self.route = route
         self.follower = follower
         self.detector = detector
@@ -36,6 +37,11 @@ class Runner:
         self.approachSpeedFrac = approachSpeedFrac
         self.approachEndCreepMs = approachEndCreepMs   # approach: keep going straight this long after the line ends
         self.endCreepStart = None
+        # approach drives at approachFastFrac until the ToF sees anything within approachSlowMm,
+        # then at approachSpeedFrac for the accurate stop (None = always approachSpeedFrac)
+        self.approachFastFrac = approachFastFrac
+        self.approachSlowMm = approachSlowMm
+        self.approachSlow = False
         self.entryPath = []           # [[left, right, ms], ...] commanded while driving into the stub
         self.lastCmd = None           # last wheel command of an entry step, and when it was given
         self.lastCmdAt = None
@@ -63,6 +69,7 @@ class Runner:
         self.junctionCount = 0
         self.lostSince = None
         self.endCreepStart = None
+        self.approachSlow = self.approachFastFrac is None
         self.followLostAt = None
         self.followLostLogged = False
         self.follower.reset()
@@ -252,7 +259,12 @@ class Runner:
             return (0,0)
 
         if step[0] == 'approach':
-            speed = self.follower.baseSpeed * self.approachSpeedFrac
+            if not self.approachSlow and frontNew and frontDistance is not None and frontDistance <= self.approachSlowMm:
+                self.approachSlow = True
+                if self.logSteps:
+                    log('%7d ms    slowing down: tof=%d' % (ticks_diff(now, self.runStart), frontDistance))
+            frac = self.approachSpeedFrac if self.approachSlow else self.approachFastFrac
+            speed = self.follower.baseSpeed * self.approachSpeedFrac      # creep and exit speeds stay slow
             block = self.grippingDetector.update(frontNew, frontDistance)
             if block:
                 self.lastFront = frontDistance
@@ -276,7 +288,7 @@ class Runner:
             if il or ir:
                 self.lostSince = None
                 templ, tempr = self.follower.update(il, ir)
-                return (templ * self.approachSpeedFrac, tempr * self.approachSpeedFrac)
+                return (templ * frac, tempr * frac)
             if self.lostSince is None:
                 self.lostSince = now
             if ticks_diff(now, self.lostSince) >= self.lineEndMs:
