@@ -26,7 +26,7 @@ class Mission:
                  runLimitMs, homeFactor, minForHome, exitTimeScale, exitTimeScaleUpper=None,
                  lowerBackupMs=None, lowerBackupSpeed=None, lowerExitCreepMs=None, lowerExitCreepBlockMs=None,
                  carryTurnAdvanceMs=None, deckPivotMinMs=None, deckSearchFrac=None, rampSpeed=None,
-                 parkAtStart=False):
+                 parkAtStart=False, rampClimbMs=None, rampKick=None):
         self.graph = graph
         self.builder = builder
         self.bays = bays
@@ -49,6 +49,8 @@ class Mission:
         self.parkAtStart = parkAtStart
         self.deckSearchFrac = deckSearchFrac   # deck turns/pivots/spins: search speed fraction (None = normal)
         self.rampSpeed = rampSpeed             # line-follow speed for the climb up the ramp (None = normal)
+        self.rampClimbMs = rampClimbMs         # climb: follow this long past the start box edge, then the kick
+        self.rampKick = rampKick               # crest kick segments (None = climb in one follow, no kick)
         self.exitFromDeck = False
         self.deckPivotMinMs = deckPivotMinMs   # pivots ON the deck ignore lines longer (cross lines run both sides)
         self.carryTurnAdvanceMs = carryTurnAdvanceMs   # junction-turn creep while carrying (block sticks out; None = normal)
@@ -192,7 +194,9 @@ class Mission:
         # - the last turn of a route into a deck bay (it happens on the deck): split into the
         #   same forward creep + a pivot with the deck settings, so the neighbouring cross
         #   line (100 mm away, crossed ~53 deg into the turn) is ignored like on a deck hop
-        # - the first follow after waitGreen (the climb up the ramp): rampSpeed
+        # - the first follow after waitGreen (the climb up the ramp): rampSpeed; with a kick set,
+        #   it is split: follow to the start box front edge, follow rampClimbMs more, play the
+        #   kick (a retrace of fixed segments), then follow on for the rest of the count
         out = list(steps)
         if startsOnDeck and self.deckPivotMinMs is not None:
             for i, s in enumerate(out):
@@ -211,7 +215,14 @@ class Mission:
                 if s[0] == 'waitGreen':
                     for j in range(i + 1, len(out)):
                         if out[j][0] == 'follow':
-                            out[j] = (out[j][0], out[j][1], out[j][2], self.rampSpeed)
+                            n, side = out[j][1], out[j][2]
+                            if self.rampKick and n >= 2:
+                                out[j:j + 1] = [('follow', 1, side, self.rampSpeed),
+                                                ('followFor', self.rampClimbMs, self.rampSpeed),
+                                                ('retrace', tuple(self.rampKick)),
+                                                ('follow', n - 1, side, self.rampSpeed)]
+                            else:
+                                out[j] = ('follow', n, side, self.rampSpeed)
                             break
                     break
         return out

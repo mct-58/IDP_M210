@@ -57,6 +57,9 @@ PIVOT_MIN_MS = 700            # pivots on the spot (start, after reversing out):
 DECK_PIVOT_MIN_MS = 850      # pivots made ON the deck (cross lines both sides): ignore longer. Lower racks use PIVOT_MIN_MS
 DECK_TURN_SEARCH_FRACTION = 0.7   # deck turns/pivots/spins: search speed fraction (lower racks use TURN_SEARCH_FRACTION)
 RAMP_SPEED = 100              # line-follow speed for the climb up the ramp only
+RAMP_CLIMB_MS = 4000          # ramp: line-follow this long after the start box front edge, then kick (aim: just before the crest)
+RAMP_KICK = ((100, -100, 80), (-100, 100, 80), (100, 100, 300))   # crest kick: (left, right, ms) segments played in order -
+                              # a quick wiggle (left/right, heading back where it was) then a full-power push. None = no kick
 TURN_SEARCH_FRACTION = 0.5    # turns/pivots/spins: once past their ignore time, rotate at TURN_SPEED x this
 SPIN_MIN_MS = 1600            # 180 deg spins: ignore line sensors this long
 TURN_TIMEOUT_MS = 5000        # give up on any turn after this long
@@ -118,7 +121,7 @@ GREEN_TIMEOUT_MS = 20000      # give up waiting and go anyway
 
 # -------------------------------------------------------------- MISSION -----
 SEARCH_ORDER = ['lowerLeft', 'lowerRight', 'upperLeft', 'upperRight']   # lower racks first, then the deck
-PARK_INSTEAD_OF_DECK = True   # after the lower racks: go to Start, wait for green, turn to face the ramp, end (False = go up to the deck)
+PARK_INSTEAD_OF_DECK = False  # after the lower racks: go to Start, wait for green, turn to face the ramp, end (False = go up to the deck)
 START_HEADING = 0             # 0 = N: place the robot in the start box facing the ramp
 RUN_LIMIT_MS = 300000         # the 5-minute run
 HOME_FACTOR = 1.2             # go home when time left < this x estimated time for one more block

@@ -637,6 +637,20 @@ r, ends, _, cmds = run([('grip',), ('lift',), ('lower',), ('release',), ('liftRa
 check(cmds == ['grip', 'lift', 'lower', 'release', 'liftRack'], 'runner package: commands in order, got %s' % cmds)
 check(ends == [900, 1910, 2920, 3830, 4840], 'runner package: each waits its move time (later steps start one tick after the previous ends), got %s' % ends)
 
+# followFor: follows the line for exactly its time at its own speed, ignores junctions;
+# then the kick (a retrace of fixed segments) plays in order, then the follow counts again
+r, ends, sp, _ = run([('followFor', 500, 100), ('retrace', ((100, -100, 80), (-100, 100, 80), (100, 100, 300))),
+                      ('follow', 1, 'any')],
+                     lambda t, i, dt: world(ol=1, orr=1) if 200 <= t < 300 or 1200 <= t < 1300 else world())
+check(ends == [500, 960, 1270], 'runner followFor: 500 ms, kick 460 ms, then the next line counted, got %s' % ends)
+check(all(abs(x[1][0] - 100) < 1e-9 and abs(x[1][1] - 100) < 1e-9 for x in sp if x[0] == 0 and x != sp[-1] and x[1] != (0, 0)),
+      'runner followFor: straight at its own speed 100 on a centred line')
+kick = [x[1] for x in sp if x[0] == 1]
+check(kick[:7] == [(100, -100)] * 7 and kick[7:15] == [(-100, 100)] * 8 and kick[15:45] == [(100, 100)] * 30,   # step starts mid-tick: first segment 70 of 80 ms here
+      'runner followFor: kick segments in order, got %s' % (kick[:3],))
+r, ends, sp, _ = run([('followFor', 300, 100)], lambda t, i, dt: world(il=1, ir=0))
+check(sp[1][1][0] < sp[1][1][1] or sp[1][1][0] > sp[1][1][1], 'runner followFor: steers back onto the line')
+
 # waitGreen: goes at the 2nd burst; times out after GREEN_TIMEOUT_MS
 def irWorld(t, i, dt):
     on = any(s <= t < s + 500 for s in (3000, 4000, 5000)) and t % 20 == 0
@@ -659,7 +673,7 @@ check(r.finished and r.failed is None, 'runner: a normal finish leaves failed as
 # every tuning route in mission/routes.py only uses steps the Runner knows
 import mission.routes as routes
 KNOWN = {'follow', 'turn', 'spin', 'pivot', 'toEnd', 'toBox', 'wait', 'drive', 'check', 'approach',
-         'identify', 'waitGreen'} | set(runnerModule.PACKAGE_STEPS)
+         'identify', 'waitGreen', 'followFor', 'retrace'} | set(runnerModule.PACKAGE_STEPS)
 for name in dir(routes):
     if name.isupper():
         for s in getattr(routes, name):

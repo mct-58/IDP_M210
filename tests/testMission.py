@@ -21,6 +21,7 @@
 #   - a bay whose route the translator refuses does not lose a pending stub exit.
 
 import sys
+import random
 import types
 
 sys.path.insert(0, '.')
@@ -391,6 +392,56 @@ if __name__ == '__main__':
         check(m9.node == tableMap.START and m9.heading == N, '9. park: should end on Start facing the ramp, got %s %s' % (m9.node, m9.heading))
         check(route is None, '9. park: the run must end after parking')
         print('9. park instead of deck: delivered %d, last piece %s' % (m9.delivered, tail))
+
+    # ramp kick: with the kick on, the ONLY change to any route is the climb after waitGreen,
+    # split into follow 1 (box edge) + followFor + kick retrace + follow the rest. Same tables,
+    # same runner results, with and without the kick: everything else must be identical.
+    KICK = ((100, -100, 80), (-100, 100, 80), (100, 100, 300))
+    rnd = random.Random(10)
+    climbs = 0
+    for trial in range(300):
+        tbl = {}
+        for L in ('lowerLeft', 'lowerRight', 'upperLeft', 'upperRight'):
+            if rnd.random() < 0.8:
+                tbl[rnd.choice(tableMap.BAYS[L][:4])] = rnd.choice(['north', 'south'])
+        ms = []
+        for kick in (None, KICK):
+            gk = TableGraph(tableMap.EDGES)
+            ms.append(Mission(gk, RouteBuilder(gk, OFFSET, MARGIN, ADV_MS, ADV_SPEED), tableMap.BAYS, tableMap.DEPOTS,
+                              tableMap.START, tableMap.UPPER_LAYERS, ['lowerLeft', 'lowerRight', 'upperLeft', 'upperRight'],
+                              N, 10 ** 9, 1.2, 3, 1.0, None, 400, 35, None, None, 430, 850, 0.7, 100, False,
+                              4000 if kick else None, kick))
+        a, b = ms[0].start(0), ms[1].start(0)
+        t = 0
+        for piece in range(80):
+            if a is None or b is None:
+                check(a is None and b is None, '10. kick: one mission ended early')
+                break
+            if ('waitGreen',) in a:
+                w = a.index(('waitGreen',))
+                f = [j for j in range(w + 1, len(a)) if a[j][0] == 'follow'][0]
+                n = a[f][1]
+                want = a[:f] + [('follow', 1, 'any', 100), ('followFor', 4000, 100), ('retrace', KICK),
+                                ('follow', n - 1, 'any', 100)] + a[f + 1:]
+                check(n >= 2 and b == want, '10. kick: climb not split as expected:\n  %s\n  %s' % (a, b))
+                climbs += 1
+            else:
+                check(a == b, '10. kick changed a route without a climb:\n  %s\n  %s' % (a, b))
+            check(ms[0].pending == ms[1].pending and ms[0].targetBay == ms[1].targetBay, '10. kick: missions diverged')
+            blk = tbl.get(ms[0].targetBay) if ms[0].pending == 'pick' else None
+            frs = []
+            for _ in range(2):
+                fr = FakeRunner()
+                fr.objectOutcome = 'block' if blk else 'empty'
+                fr.polarity = blk
+                fr.entryPath = [[35, 35, 2000]] if ms[0].pending == 'pick' else [[85, 85, 300]]
+                frs.append(fr)
+            if blk:
+                tbl.pop(ms[0].targetBay)
+            t += 20000
+            a, b = ms[0].next(frs[0], t), ms[1].next(frs[1], t)
+    check(climbs >= 100, '10. kick: too few climbs exercised (%d)' % climbs)
+    print('10. ramp kick changes only the climb: %d climbs over 300 tables' % climbs)
 
     # deck exits use their own scale: one pick at FB1L with exitTimeScaleUpper 0.5
     g2 = TableGraph(tableMap.EDGES)

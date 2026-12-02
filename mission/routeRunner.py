@@ -242,6 +242,15 @@ class Runner:
                 return (0,0)
             return (step[2], step[2])
 
+        if step[0] == 'followFor':
+            # ('followFor', ms, speed): follow the line for ms at speed, no junction counting (the ramp climb)
+            if ticks_diff(now, self.stepStart) >= step[1]:
+                self._nextStep(now)
+                return (0, 0)
+            speeds = self.follower.update(il, ir)
+            scale = step[2] / self.follower.baseSpeed
+            return (speeds[0] * scale, speeds[1] * scale)
+
         if step[0] == 'retrace':
             # ('retrace', ((left, right, ms), ...)): play the segments in order (the Mission
             # gives them already reversed and negated), each for its ms
