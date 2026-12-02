@@ -156,7 +156,7 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
         builder = RefusingBuilder(builder, refuse)
     m = Mission(graph, builder, tableMap.BAYS, tableMap.DEPOTS, tableMap.START, tableMap.UPPER_LAYERS,
                 SEARCH, N, runLimitMs, 1.2, minForHome, 1.0, None,
-                400 if spinOut else None, 35)
+                400 if spinOut else None, 35, None, None, 430)
     now = 0
     spin = {'phase': 0}    # lower-rack exit: back up -> spin -> follow out -> creep onto the junction
     state = {'node': tableMap.START, 'h': N, 'waited': False}   # where the robot really is
@@ -216,10 +216,14 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
             if k in ('follow', 'turn', 'pivot', 'spin') or (k == 'drive' and s[2] > 0):
                 check(inStub is None, name + ': drives the lines while still inside stub %s' % inStub)
                 if carrying in ('north', 'south'):
-                    want = 'up' if source in UPPER_ENDS else 'rack'
+                    want = ('up',) if source in UPPER_ENDS else ('rack',)
                 else:
-                    want = 'down'
-                check(lift['pos'] == want, name + ': driving %s with the lift %s (should be %s)' % (s, lift['pos'], want))
+                    want = ('down', 'rack')          # empty: may stay at rack height between lower bays
+                check(lift['pos'] in want, name + ': driving %s with the lift %s (should be %s)' % (s, lift['pos'], want))
+                if k == 'turn' and carrying in ('north', 'south'):
+                    check(len(s) == 3 and s[2] == 430, name + ': turn while carrying without the short creep: %s' % (s,))
+                if k == 'turn' and carrying not in ('north', 'south'):
+                    check(len(s) == 2, name + ': short-creep turn while not carrying: %s' % (s,))
                 segment.append(s)
                 continue
             flush()
@@ -237,6 +241,7 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
             elif k == 'liftRack':
                 check(inStub is None and stubAhead and stubAhead[0] in LOWER_ENDS,
                       name + ': liftRack not at a lower-rack mouth (at %s, stub %s)' % (node, stubAhead))
+                check(lift['pos'] != 'rack', name + ': liftRack with the lift already at rack height (pointless pause)')
                 lift['pos'] = 'rack'
             elif k == 'approach':
                 check(stubAhead == [m.targetBay], name + ': approach at %s facing %s, target %s' % (node, 'NESW'[h], m.targetBay))
@@ -261,6 +266,7 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
                 lift['pos'] = 'up'
             elif k == 'lower':
                 check(inStub in DEPOT_ENDS or inStub is None, name + ': lowering inside bay %s' % inStub)
+                check(lift['pos'] != 'down', name + ': lower with the lift already down (pointless pause)')
                 lift['pos'] = 'down'
             elif k == 'release':
                 if inStub in DEPOT_ENDS:

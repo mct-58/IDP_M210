@@ -8,6 +8,7 @@ class Turn:
         self.searchFrac = searchFrac
         self.pivotMinMs = minMs if pivotMinMs is None else pivotMinMs   # pivots (e.g. after reversing out) ignore lines this long
         self.advanceMs = advanceMs
+        self.activeAdvanceMs = advanceMs
         self.minMs = minMs
         self.timeoutMs = timeoutMs
         self.spinMinMs = spinMinMs
@@ -18,7 +19,9 @@ class Turn:
         self.phaseStart = None
         self.seenOff = False
 
-    def start(self, direction, now, mode):
+    def start(self, direction, now, mode, advanceMs=None):
+        # advanceMs: this turn's creep before pivoting (None = the normal advanceMs)
+        self.activeAdvanceMs = self.advanceMs if advanceMs is None else advanceMs
         self.direction = direction
         self.turnStart = now
         self.phaseStart= now
@@ -38,7 +41,7 @@ class Turn:
             self.phase = None
             return ('timeout', 0, 0)
         if self.phase == 'advance':
-            if ticks_diff(now, self.phaseStart) >= self.advanceMs:
+            if ticks_diff(now, self.phaseStart) >= self.activeAdvanceMs:
                 self.phase = 'pivot'
                 self.phaseStart = now
             else:

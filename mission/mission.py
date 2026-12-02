@@ -24,7 +24,8 @@ class Mission:
 
     def __init__(self, graph, builder, bays, depots, startNode, upperLayers, searchOrder, startHeading,
                  runLimitMs, homeFactor, minForHome, exitTimeScale, exitTimeScaleUpper=None,
-                 lowerBackupMs=None, lowerBackupSpeed=None, lowerExitCreepMs=None, lowerExitCreepBlockMs=None):
+                 lowerBackupMs=None, lowerBackupSpeed=None, lowerExitCreepMs=None, lowerExitCreepBlockMs=None,
+                 carryTurnAdvanceMs=None):
         self.graph = graph
         self.builder = builder
         self.bays = bays
@@ -42,6 +43,7 @@ class Mission:
         self.lowerBackupMs = lowerBackupMs
         self.lowerBackupSpeed = lowerBackupSpeed
         self.depotUses = {}            # deliveries made into each depot this run
+        self.carryTurnAdvanceMs = carryTurnAdvanceMs   # junction-turn creep while carrying (block sticks out; None = normal)
         self.lowerExitCreepMs = lowerExitCreepMs    # creep onto the junction after following out (None = normal advance)
         self.lowerExitCreepBlockMs = lowerExitCreepBlockMs   # the same when carrying a block (None = lowerExitCreepMs)
 
@@ -63,7 +65,7 @@ class Mission:
         self.targetBay = None
         self.pending = None
         self.exit = None
-        self.lowerAfterExit = False   # lift still at rack height after a lower-rack dummy/empty
+        self.liftRaised = False       # lift at rack height (stays up between lower bays; lowered only when needed)
         self.runStart = 0
         self.mmDone = 0
         self.pieceMm = 0
@@ -88,14 +90,12 @@ class Mission:
                 self._setExit(runner, self.exitTimeScale)
             if runner.objectOutcome != 'block':
                 # approach reached the end of the line: the Runner stopped there, the jaws
-                # never closed; a lower-rack lift comes down after the exit
+                # never closed; the lift stays where it is for the next bay
                 self.bayState[self.targetBay] = 'empty'
-                self.lowerAfterExit = self.targetBay not in self.upperBays
                 return self._searchOrHome(now)
             if runner.polarity is None:
                 # a dummy (or the end wall of a deck bay): open the jaws where we are
                 self.bayState[self.targetBay] = 'dummy'
-                self.lowerAfterExit = self.targetBay not in self.upperBays
                 return [('release',)] + self._searchOrHome(now)
             self.pending = 'deliver'
             self.carrying = runner.polarity
@@ -104,8 +104,10 @@ class Mission:
                 lift = [('lift',)]
             else:
                 lift = []            # lower rack: already carrying at rack height
-            return (lift + self._exitSteps() + self._goTo(depot)
-                    + [('toBox',), ('lower',), ('release',)])
+            route = (lift + self._exitSteps() + self._carryTurns(self._goTo(depot))
+                     + [('toBox',), ('lower',), ('release',)])
+            self.liftRaised = False          # the delivery ends with the lift down
+            return route
 
         if self.pending == 'deliver':
             self._setExit(runner, self.exitTimeScale)
@@ -140,7 +142,10 @@ class Mission:
                 # no long-range check (the ToF can't tell a block from the back of the
                 # bay from the junction): drive in; approach stops at a block or at the
                 # end of the line (= empty), and the pick branch below handles both
-                route = exits + self._goTo(bay) + self._pickSteps(bay)
+                lowerFirst = []
+                if self.liftRaised and bay in self.upperBays:
+                    lowerFirst = [('lower',)]         # deck blocks are gripped with the lift down
+                route = exits + lowerFirst + self._goTo(bay) + self._pickSteps(bay)
             except ValueError as err:
                 log('route to %s refused (%s) - skipping it' % (bay, err))
                 self.node, self.heading, self.pieceMm = savedNode, savedHeading, savedMm
@@ -152,9 +157,20 @@ class Mission:
             return route
 
     def _pickSteps(self, bay):
+        # called only once the route to the bay is built, so the lift state stays true
         if bay in self.upperBays:
+            self.liftRaised = False
             return [('approach',), ('grip',), ('identify',)]
+        if self.liftRaised:
+            return [('approach',), ('grip',), ('identify',)]     # already at rack height
+        self.liftRaised = True
         return [('liftRack',), ('approach',), ('grip',), ('identify',)]
+
+    def _carryTurns(self, steps):
+        # while carrying, junction turns creep less so the held block stays off the walls
+        if self.carryTurnAdvanceMs is None:
+            return steps
+        return [('turn', s[1], self.carryTurnAdvanceMs) if s[0] == 'turn' else s for s in steps]
 
     def _nextBay(self):
         for layer in self.searchOrder:
@@ -178,7 +194,11 @@ class Mission:
 
     def _home(self, exits):
         self.pending = 'home'
-        route = exits + self._goTo(self.startNode)
+        lowerFirst = []
+        if self.liftRaised:
+            lowerFirst = [('lower',)]
+            self.liftRaised = False
+        route = exits + lowerFirst + self._goTo(self.startNode)
         if not route:
             return None       # already standing on Start: nothing to do
         return route
@@ -270,7 +290,4 @@ class Mission:
         elif self.exit is not None:
             steps.append(('retrace', self.exit))
             self.exit = None
-        if self.lowerAfterExit:
-            self.lowerAfterExit = False
-            steps.append(('lower',))
         return steps

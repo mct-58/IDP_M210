@@ -85,7 +85,7 @@ class Runner:
             self.retraceIndex = 0
             self.retraceStart = now
         if step[0] == 'turn':
-            self.turn.start(step[1], now, 'junction')
+            self.turn.start(step[1], now, 'junction', step[2] if len(step) > 2 else None)
         if step[0] == 'spin':
             self.turn.start(step[1], now, 'spin')
         if step[0] == 'pivot':
