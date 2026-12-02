@@ -39,7 +39,7 @@ RIGHT_MOTOR_REVERSED = True
 LEFT_MOTOR_MIN_SPEED = 25     # deadband: lowest speed % that reliably turns the wheel
 RIGHT_MOTOR_MIN_SPEED = 29
 
-BASE_SPEED = 100               # line-following speed, 0-100 (creeps use TURN_SPEED, approach uses the fraction below)
+BASE_SPEED = 85               # line-following speed, 0-100 (creeps use TURN_SPEED, approach uses the fraction below)
 TURN_SPEED = 80               # speed during creep and pivots, 0-100
 
 
@@ -83,7 +83,7 @@ ENTRANCE_DETECT_MM = 400      # check step - anything closer than this at the ba
 BLOCK_DETECT_MM = 40          # TODO: approach step - stop and grip at this front reading
 BLOCK_CONFIRM_READINGS = 3    # consecutive new readings needed for either detection
 CHECK_WINDOW_MS = 200         # check step: how long to look before calling the bay empty
-APPROACH_SPEED_FRACTION = 0.37 # approach drives at BASE_SPEED x this (0.37 x 95 = 35, same as before)
+APPROACH_SPEED_FRACTION = 0.41 # approach drives at BASE_SPEED x this (0.41 x 85 = 35)
 APPROACH_END_CREEP_MS = 800   # approach: drive straight on this long after the bay line ends (stops early at a block)
 
 
