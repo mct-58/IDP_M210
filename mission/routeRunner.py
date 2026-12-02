@@ -226,6 +226,16 @@ class Runner:
                 self._nextStep(now)
             return (0,0)
 
+        if step[0] == 'rotate':
+            # ('rotate', direction, ms): turn on the spot at turn speed for ms - no line needed
+            if ticks_diff(now, self.stepStart) >= step[2]:
+                self._nextStep(now)
+                return (0, 0)
+            speed = self.turn.turnSpeed
+            if step[1] == 'left':
+                return (-speed, speed)
+            return (speed, -speed)
+
         if step[0] == 'drive':
             if ticks_diff(now, self.stepStart) >= step[1]:
                 self._nextStep(now)

@@ -94,7 +94,9 @@ def makeMission():
                    config.MIN_FOR_HOME, config.EXIT_TIME_SCALE, config.EXIT_TIME_SCALE_UPPER,
                    config.BAY_EXIT_BACKUP_MS, config.BAY_EXIT_BACKUP_SPEED, config.BAY_EXIT_CREEP_MS,
                    config.BAY_EXIT_CREEP_BLOCK_MS, config.CARRY_TURN_ADVANCE_MS, config.DECK_PIVOT_MIN_MS,
-                   config.DECK_TURN_SEARCH_FRACTION, config.RAMP_SPEED)
+                   config.DECK_TURN_SEARCH_FRACTION, config.RAMP_SPEED,
+                   config.PARK_BACKUP_MS if config.PARK_INSTEAD_OF_DECK else None,
+                   config.PARK_ROTATE_MS if config.PARK_INSTEAD_OF_DECK else None)
 
 
 def doPackageCommand(command):

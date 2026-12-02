@@ -614,6 +614,12 @@ check(sp[0][1] == (100.0, 100.0) and r.finished, 'follow speed: a follow with it
 r, ends, sp, _ = run([('follow', 1, 'both')], lambda t, i, dt: world(ol=1, orr=1) if 500 <= t < 600 else world())
 check(sp[0][1] == (70, 70), 'follow speed: a normal follow keeps the base speed')
 
+# ('rotate', direction, ms): on the spot at turn speed for ms, ignoring the line sensors
+r, ends, sp, _ = run([('rotate', 'right', 2300)], lambda t, i, dt: world(il=1, ir=1))
+check(ends == [2300] and sp[0][1] == (60, -60), 'rotate: right for 2300 ms at turn speed, got %s %s' % (ends, sp[0][1]))
+r, ends, sp, _ = run([('rotate', 'left', 500)], lambda t, i, dt: world())
+check(ends == [500] and sp[0][1] == (-60, 60), 'rotate: left for 500 ms')
+
 # reverseTo no longer exists (back ToF removed): it must stop the run like any unknown step
 r, ends, _, _ = run([('reverseTo', 100, -40)], lambda t, i, dt: world())
 check(r.finished and r.failed, 'runner: reverseTo is gone and must be treated as an unknown step')

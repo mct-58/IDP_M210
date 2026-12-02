@@ -118,6 +118,9 @@ GREEN_TIMEOUT_MS = 20000      # give up waiting and go anyway
 
 # -------------------------------------------------------------- MISSION -----
 SEARCH_ORDER = ['lowerLeft', 'lowerRight', 'upperLeft', 'upperRight']   # lower racks first, then the deck
+PARK_INSTEAD_OF_DECK = True   # after the lower racks: wait for green, forward to the box front edge, ~180, stop (False = go up to the deck)
+PARK_BACKUP_MS = 340          # after seeing the box front edge: back up this long (at TURN_SPEED) to centre in the box
+PARK_ROTATE_MS = 2300         # then rotate on the spot this long (aim: 180 deg)
 START_HEADING = 0             # 0 = N: place the robot in the start box facing the ramp
 RUN_LIMIT_MS = 300000         # the 5-minute run
 HOME_FACTOR = 1.2             # go home when time left < this x estimated time for one more block

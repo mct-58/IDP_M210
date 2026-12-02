@@ -39,7 +39,7 @@ import config
 OFFSET, MARGIN = config.SENSOR_OFFSET_MM, config.ROUTE_MARGIN_MM          # same values main uses
 ADV_MS, ADV_SPEED = config.JUNCTION_ADVANCE_MS, config.TURN_SPEED
 SEARCH = ['upperLeft', 'upperRight', 'lowerLeft', 'lowerRight']
-KNOWN_STEPS = {'follow', 'turn', 'spin', 'pivot', 'drive', 'retrace', 'check', 'approach', 'grip', 'identify', 'liftRack',
+KNOWN_STEPS = {'follow', 'turn', 'spin', 'pivot', 'drive', 'retrace', 'rotate', 'check', 'approach', 'grip', 'identify', 'liftRack',
                'lift', 'lower', 'release', 'toBox', 'waitGreen'}
 
 failures = []
@@ -362,6 +362,35 @@ if __name__ == '__main__':
     delivered8, m8, t8, pieces8 = play('retrace exits', table, spinOut=False)
     check(len(delivered8) == 4, 'retrace exits: delivered %s' % delivered8)
     print('8. lower racks with retrace exits: delivered %d' % len(delivered8))
+
+    # park instead of the deck: after the lower racks the last piece is Start, waitGreen,
+    # face the ramp, follow 1 (box front edge), back up, rotate - and then the run is over
+    for parkTable, wantDelivered in (({'LB21': 'north', 'RB31': 'south', 'FB2L': 'north'}, 2),
+                                      ({'LB21': 'north'}, 1)):
+        g9 = TableGraph(tableMap.EDGES)
+        m9 = Mission(g9, RouteBuilder(g9, OFFSET, MARGIN, ADV_MS, ADV_SPEED), tableMap.BAYS, tableMap.DEPOTS, tableMap.START,
+                     tableMap.UPPER_LAYERS, ['lowerLeft', 'lowerRight', 'upperLeft', 'upperRight'], N, 10 ** 9, 1.2, 3, 1.0, None,
+                     400, 35, None, None, 430, 850, 0.7, 100, 340, 2300)
+        route, t9, pieces9, last = m9.start(0), 0, 0, None
+        while route is not None and pieces9 < 200:
+            pieces9 += 1
+            last = route
+            check(not [x for x in route if x[0] in ('approach',)] or m9.targetBay not in m9.upperBays,
+                  '9. park: went into a deck bay %s' % m9.targetBay)
+            fr = FakeRunner()
+            blk = parkTable.get(m9.targetBay) if m9.pending == 'pick' else None
+            fr.objectOutcome = 'block' if blk else 'empty'
+            fr.polarity = blk
+            fr.entryPath = [[35, 35, 2000]] if m9.pending == 'pick' else [[85, 85, 300]]
+            t9 += 20000
+            route = m9.next(fr, t9)
+        tail = last[last.index(('waitGreen',)):] if ('waitGreen',) in last else []
+        check(m9.delivered == wantDelivered, '9. park: delivered %d, want %d' % (m9.delivered, wantDelivered))
+        check(len(tail) == 5 and tail[1][0] in ('pivot', 'spin') and tail[2] == ('follow', 1, 'any')
+              and tail[3] == ('drive', 340, -ADV_SPEED) and tail[4] == ('rotate', 'right', 2300),
+              '9. park: last piece should end waitGreen, face ramp, follow 1, back up, rotate - got %s' % (tail,))
+        check(route is None, '9. park: the run must end after parking')
+        print('9. park instead of deck: delivered %d, last piece %s' % (m9.delivered, tail))
 
     # deck exits use their own scale: one pick at FB1L with exitTimeScaleUpper 0.5
     g2 = TableGraph(tableMap.EDGES)
