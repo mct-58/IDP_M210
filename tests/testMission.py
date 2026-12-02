@@ -198,7 +198,7 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
                     state['waited'] = False
                 del segment[:]
 
-        for s in route:
+        for si, s in enumerate(route):
             k = s[0]
             if spin['phase'] or ((inStub in LOWER_ENDS or inStub in UPPER_ENDS) and k == 'drive' and s[2] < 0):
                 p = spin['phase']
@@ -221,24 +221,26 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
                 else:
                     want = ('down', 'rack')          # empty: may stay at rack height between lower bays
                 check(lift['pos'] in want, name + ': driving %s with the lift %s (should be %s)' % (s, lift['pos'], want))
-                deckMove = state['node'].startswith('FB') and not [x for x in segment if x[0] in ('follow', 'turn')]
+                i = si
+                intoDeckBay = i + 1 < len(route) and route[i + 1][0] == 'approach' and m.targetBay in UPPER_ENDS
+                deckMove = (state['node'].startswith('FB') and not [x for x in segment if x[0] in ('follow', 'turn')]) or intoDeckBay
                 if k == 'pivot' and len(s) >= 3:
                     check(deckMove, name + ': deck pivot settings used off the deck (%s at %s)' % (s, state['node']))
                 if k in ('turn', 'pivot', 'spin') and len(s) >= 4 and s[3] is not None:
-                    check(deckMove or (k == 'turn' and route[route.index(s) + 1:] and route[route.index(s) + 1][0] == 'approach'
-                                       and m.targetBay in UPPER_ENDS),
-                          name + ': deck search fraction used off the deck (%s at %s)' % (s, state['node']))
+                    check(deckMove, name + ': deck search fraction used off the deck (%s at %s)' % (s, state['node']))
+                if spinOut and intoDeckBay:
+                    check(k == 'pivot' and len(s) >= 4 and s[2] == 850, name + ': move into a deck bay is not a deck pivot: %s' % (s,))
                 if k == 'follow' and len(s) >= 4:
-                    i = route.index(s)
+                    i = si
                     check([x for x in route[:i] if x[0] == 'waitGreen'] and not [x for x in route[route.index(('waitGreen',)) + 1:i] if x[0] == 'follow'],
                           name + ': ramp speed on a follow that is not the climb (%s)' % (s,))
-                if k == 'follow' and spinOut and route.count(('waitGreen',)) and route.index(s) > route.index(('waitGreen',)) \
-                        and not [x for x in route[route.index(('waitGreen',)) + 1:route.index(s)] if x[0] == 'follow']:
+                if k == 'follow' and spinOut and route.count(('waitGreen',)) and si > route.index(('waitGreen',)) \
+                        and not [x for x in route[route.index(('waitGreen',)) + 1:si] if x[0] == 'follow']:
                     check(len(s) >= 4 and s[3] == 100, name + ': the ramp climb is not at RAMP_SPEED: %s' % (s,))
                 if spinOut and k == 'pivot' and deckMove:
                     check(len(s) >= 4 and s[2] == 850 and s[3] == 0.7, name + ': pivot on the deck without the deck settings: %s' % (s,))
                 if k == 'turn' and carrying in ('north', 'south'):
-                    lastTurn = [x for x in route if x[0] == 'turn'][-1] is s
+                    lastTurn = si == [j for j, x in enumerate(route) if x[0] == 'turn'][-1]
                     if lastTurn:
                         check(len(s) < 3 or s[2] is None, name + ': the turn into the depot must keep the full creep: %s' % (s,))
                     else:

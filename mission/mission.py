@@ -183,7 +183,9 @@ class Mission:
         # Deck-only settings; lower-rack moves are left exactly as built.
         # - a pivot made while standing on the deck (before the first follow/turn takes the
         #   robot off it): deckPivotMinMs + deckSearchFrac
-        # - the last turn of a route into a deck bay (it happens on the deck): deckSearchFrac
+        # - the last turn of a route into a deck bay (it happens on the deck): split into the
+        #   same forward creep + a pivot with the deck settings, so the neighbouring cross
+        #   line (100 mm away, crossed ~53 deg into the turn) is ignored like on a deck hop
         # - the first follow after waitGreen (the climb up the ramp): rampSpeed
         out = list(steps)
         if startsOnDeck and self.deckPivotMinMs is not None:
@@ -192,11 +194,12 @@ class Mission:
                     break                   # from here the robot may have left the deck
                 if s[0] == 'pivot':
                     out[i] = ('pivot', s[1], self.deckPivotMinMs, self.deckSearchFrac)
-        if intoDeckBay and self.deckSearchFrac is not None:
+        if intoDeckBay and self.deckPivotMinMs is not None:
             turns = [i for i, s in enumerate(out) if s[0] == 'turn']
             if turns:
                 i = turns[-1]
-                out[i] = ('turn', out[i][1], None, self.deckSearchFrac)
+                out[i:i + 1] = [('drive', self.builder.advanceMs, self.builder.advanceSpeed),
+                                ('pivot', out[i][1], self.deckPivotMinMs, self.deckSearchFrac)]
         if self.rampSpeed is not None:
             for i, s in enumerate(out):
                 if s[0] == 'waitGreen':
