@@ -300,6 +300,8 @@ if __name__ == '__main__':
     delivered, m, t, pieces = play('four blocks', table)
     check(sorted(delivered) == ['north', 'north', 'south', 'south'], 'four blocks: delivered %s' % delivered)
     check(m.bayState['FB2L'] == 'dummy' and m.bayState['RB11'] == 'dummy', 'four blocks: dummies not kept')
+    check(all(v == 1 for v in m.depotUses.values()) and len(m.depotUses) == 4,
+          'four blocks: each depot should get one block, got %s' % m.depotUses)
     print('1. four blocks + 2 dummies: delivered %s in %d pieces, ended phase %d' % (delivered, pieces, m.phase))
 
     table2 = dict(table)

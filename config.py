@@ -123,6 +123,7 @@ EXIT_TIME_SCALE = 0.9         # scale the retrace out of a lower bay or a depot 
 EXIT_TIME_SCALE_UPPER = 0.7   # the same for deck bays
 LOWER_EXIT_BACKUP_MS = 1104    # lower racks: back up this long, spin 180, follow the bay line out
 LOWER_EXIT_BACKUP_SPEED = 35
+LOWER_EXIT_CREEP_BLOCK_MS = 430   # the same creep when carrying a block
 LOWER_EXIT_CREEP_MS = 530     # after following out of a lower bay: creep this long onto the junction (shorter = clear of the wall)
 
 

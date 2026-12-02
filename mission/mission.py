@@ -24,7 +24,7 @@ class Mission:
 
     def __init__(self, graph, builder, bays, depots, startNode, upperLayers, searchOrder, startHeading,
                  runLimitMs, homeFactor, minForHome, exitTimeScale, exitTimeScaleUpper=None,
-                 lowerBackupMs=None, lowerBackupSpeed=None, lowerExitCreepMs=None):
+                 lowerBackupMs=None, lowerBackupSpeed=None, lowerExitCreepMs=None, lowerExitCreepBlockMs=None):
         self.graph = graph
         self.builder = builder
         self.bays = bays
@@ -41,7 +41,9 @@ class Mission:
         # lowerBackupSpeed, spin 180, follow the bay line out to the junction (None = retrace)
         self.lowerBackupMs = lowerBackupMs
         self.lowerBackupSpeed = lowerBackupSpeed
+        self.depotUses = {}            # deliveries made into each depot this run
         self.lowerExitCreepMs = lowerExitCreepMs    # creep onto the junction after following out (None = normal advance)
+        self.lowerExitCreepBlockMs = lowerExitCreepBlockMs   # the same when carrying a block (None = lowerExitCreepMs)
 
         self.upperBays = set()
         for layer in upperLayers:
@@ -97,7 +99,7 @@ class Mission:
                 return [('release',)] + self._searchOrHome(now)
             self.pending = 'deliver'
             self.carrying = runner.polarity
-            depot = self.depots[runner.polarity][0]
+            depot = self._pickDepot(runner.polarity)
             if self.targetBay in self.upperBays:
                 lift = [('lift',)]
             else:
@@ -241,13 +243,29 @@ class Mission:
         else:
             self.exit = tuple((-l, -r, int(round(ms * scale))) for l, r, ms in reversed(path))
 
+    def _pickDepot(self, pole):
+        # the least-used depot of that colour (first one on a tie): fills each box once
+        # before putting a second block in any of them
+        best = None
+        for depot in self.depots[pole]:
+            if best is None or self.depotUses.get(depot, 0) < self.depotUses.get(best, 0):
+                best = depot
+        self.depotUses[best] = self.depotUses.get(best, 0) + 1
+        return best
+
+    def _lowerExitCreep(self):
+        if self.carrying and self.lowerExitCreepBlockMs is not None:
+            return self.lowerExitCreepBlockMs     # a held block sticks out in front: stop short of the wall
+        if self.lowerExitCreepMs is not None:
+            return self.lowerExitCreepMs
+        return self.builder.advanceMs
+
     def _exitSteps(self):
         steps = []
         if self.exit == 'spinOut':
             steps += [('drive', self.lowerBackupMs, -self.lowerBackupSpeed), ('spin', 'right'),
                       ('follow', 1, 'any'),
-                      ('drive', self.builder.advanceMs if self.lowerExitCreepMs is None else self.lowerExitCreepMs,
-                       self.builder.advanceSpeed)]
+                      ('drive', self._lowerExitCreep(), self.builder.advanceSpeed)]
             self.exit = None
         elif self.exit is not None:
             steps.append(('retrace', self.exit))
