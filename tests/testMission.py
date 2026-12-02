@@ -370,7 +370,7 @@ if __name__ == '__main__':
         g9 = TableGraph(tableMap.EDGES)
         m9 = Mission(g9, RouteBuilder(g9, OFFSET, MARGIN, ADV_MS, ADV_SPEED), tableMap.BAYS, tableMap.DEPOTS, tableMap.START,
                      tableMap.UPPER_LAYERS, ['lowerLeft', 'lowerRight', 'upperLeft', 'upperRight'], N, 10 ** 9, 1.2, 3, 1.0, None,
-                     400, 35, None, None, 430, 850, 0.7, 100, 340, 2300)
+                     400, 35, None, None, 430, 850, 0.7, 100, True)
         route, t9, pieces9, last = m9.start(0), 0, 0, None
         while route is not None and pieces9 < 200:
             pieces9 += 1
@@ -386,9 +386,9 @@ if __name__ == '__main__':
             route = m9.next(fr, t9)
         tail = last[last.index(('waitGreen',)):] if ('waitGreen',) in last else []
         check(m9.delivered == wantDelivered, '9. park: delivered %d, want %d' % (m9.delivered, wantDelivered))
-        check(len(tail) == 5 and tail[1][0] in ('pivot', 'spin') and tail[2] == ('follow', 1, 'any')
-              and tail[3] == ('drive', 340, -ADV_SPEED) and tail[4] == ('rotate', 'right', 2300),
-              '9. park: last piece should end waitGreen, face ramp, follow 1, back up, rotate - got %s' % (tail,))
+        check(1 <= len(tail) <= 2 and (len(tail) == 1 or tail[1][0] in ('pivot', 'spin')),
+              '9. park: last piece should be waitGreen then only the turn to face the ramp - got %s' % (tail,))
+        check(m9.node == tableMap.START and m9.heading == N, '9. park: should end on Start facing the ramp, got %s %s' % (m9.node, m9.heading))
         check(route is None, '9. park: the run must end after parking')
         print('9. park instead of deck: delivered %d, last piece %s' % (m9.delivered, tail))
 

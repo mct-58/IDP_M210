@@ -26,7 +26,7 @@ class Mission:
                  runLimitMs, homeFactor, minForHome, exitTimeScale, exitTimeScaleUpper=None,
                  lowerBackupMs=None, lowerBackupSpeed=None, lowerExitCreepMs=None, lowerExitCreepBlockMs=None,
                  carryTurnAdvanceMs=None, deckPivotMinMs=None, deckSearchFrac=None, rampSpeed=None,
-                 parkBackupMs=None, parkRotateMs=None):
+                 parkAtStart=False):
         self.graph = graph
         self.builder = builder
         self.bays = bays
@@ -44,11 +44,9 @@ class Mission:
         self.lowerBackupMs = lowerBackupMs
         self.lowerBackupSpeed = lowerBackupSpeed
         self.depotUses = {}            # deliveries made into each depot this run
-        # park instead of the deck (None = go up to the deck as normal): when the next target
-        # would be a deck bay, wait for green at Start, drive forward to the start box front
-        # edge, back up parkBackupMs, rotate ~180 for parkRotateMs and end the run
-        self.parkBackupMs = parkBackupMs
-        self.parkRotateMs = parkRotateMs
+        # park instead of the deck (False = go up to the deck as normal): when the next target
+        # would be a deck bay, go to Start, wait for green, turn to face the ramp - run over
+        self.parkAtStart = parkAtStart
         self.deckSearchFrac = deckSearchFrac   # deck turns/pivots/spins: search speed fraction (None = normal)
         self.rampSpeed = rampSpeed             # line-follow speed for the climb up the ramp (None = normal)
         self.exitFromDeck = False
@@ -152,7 +150,7 @@ class Mission:
             if choice is None:
                 return self._home(exits)
             layer, bay = choice
-            if bay in self.upperBays and self.parkRotateMs is not None:
+            if bay in self.upperBays and self.parkAtStart:
                 return self._park(exits)
             if self.delivered >= self.minForHome and not self._enoughTime(bay, now):
                 return self._home(exits)
@@ -261,8 +259,8 @@ class Mission:
         return route
 
     def _park(self, exits):
-        # the final piece instead of the deck: Start, wait for green, face the ramp, forward
-        # to the start box front edge, back up, rotate ~180 on the spot, stop (run over)
+        # the final piece instead of the deck: Start, wait for green, turn to face the ramp,
+        # and that is the end of the run
         self.pending = 'home'
         lowerFirst = []
         if self.liftRaised:
@@ -278,10 +276,7 @@ class Mission:
             route.append(('pivot', 'left'))
         elif delta == 2:
             route.append(('spin', 'right'))
-        route += [('follow', 1, 'any'),
-                  ('drive', self.parkBackupMs, -self.builder.advanceSpeed),
-                  ('rotate', 'right', self.parkRotateMs)]
-        self.heading = (rampHeading + 2) % 4
+        self.heading = rampHeading
         return route
 
     # -------------------------------------------------------------- time ----
