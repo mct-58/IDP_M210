@@ -51,10 +51,10 @@ LOST_TURN_FRACTION = 0.2      # inner wheel fraction when both inner sensors los
 
 # ---------------------------------------------------- JUNCTIONS & TURNS -----
 JUNCTION_CONFIRM_MS = 70     # outer sensor must see a line this long to count
-JUNCTION_ADVANCE_MS = 752     # creep after a junction so the axle reaches it (= one sensor offset)
+JUNCTION_ADVANCE_MS = 710     # creep after a junction so the axle reaches it (= one sensor offset)
 TURN_MIN_MS = 875            # 90 deg turns at a junction: ignore line sensors this long
 PIVOT_MIN_MS = 700            # pivots on the spot (start, after reversing out): ignore line sensors this long
-SPIN_MIN_MS = 1925            # 180 deg spins: ignore line sensors this long
+SPIN_MIN_MS = 1600            # 180 deg spins: ignore line sensors this long
 TURN_TIMEOUT_MS = 5000        # give up on any turn after this long
 LINE_END_MS = 100             # both inner sensors off this long = end of line
 
@@ -120,7 +120,7 @@ HOME_FACTOR = 1.2             # go home when time left < this x estimated time f
 MIN_FOR_HOME = 3              # only consider going home once this many are delivered
 EXIT_TIME_SCALE = 0.9         # scale the retrace out of a lower bay or a depot (tune so the axle lands on the junction)
 EXIT_TIME_SCALE_UPPER = 0.7   # the same for deck bays
-LOWER_EXIT_BACKUP_MS = 920    # lower racks: back up this long, spin 180, follow the bay line out
+LOWER_EXIT_BACKUP_MS = 1104    # lower racks: back up this long, spin 180, follow the bay line out
 LOWER_EXIT_BACKUP_SPEED = 35
 
 
