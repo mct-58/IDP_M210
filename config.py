@@ -120,7 +120,7 @@ HOME_FACTOR = 1.2             # go home when time left < this x estimated time f
 MIN_FOR_HOME = 3              # only consider going home once this many are delivered
 EXIT_TIME_SCALE = 0.9         # scale the retrace out of a lower bay or a depot (tune so the axle lands on the junction)
 EXIT_TIME_SCALE_UPPER = 0.7   # the same for deck bays
-LOWER_EXIT_BACKUP_MS = 400    # lower racks: back up this long, spin 180, follow the bay line out
+LOWER_EXIT_BACKUP_MS = 920    # lower racks: back up this long, spin 180, follow the bay line out
 LOWER_EXIT_BACKUP_SPEED = 35
 
 
