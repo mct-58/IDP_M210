@@ -74,7 +74,7 @@ def makeRunner(route, now):
                     LineFollower(config.BASE_SPEED, config.TURN_BIAS_FRACTION, config.LOST_TURN_FRACTION),
                     JunctionDetector(config.JUNCTION_CONFIRM_MS),
                     Turn(config.TURN_SPEED, config.JUNCTION_ADVANCE_MS, config.TURN_MIN_MS,
-                         config.TURN_TIMEOUT_MS, config.SPIN_MIN_MS, config.PIVOT_MIN_MS),
+                         config.TURN_TIMEOUT_MS, config.SPIN_MIN_MS, config.PIVOT_MIN_MS, config.TURN_SEARCH_FRACTION),
                     config.LINE_END_MS,
                     PackageHandler(config.GRIP_MOVE_MS, config.LIFT_MOVE_MS),
                     ProximityDetector(config.ENTRANCE_DETECT_MM, config.BLOCK_CONFIRM_READINGS),

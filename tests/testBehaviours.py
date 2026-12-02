@@ -365,6 +365,15 @@ for t in range(0, 4000, 10):
         done = t
         break
 check(done == 860 + 750, 'turn: a junction turn still uses TURN_MIN_MS after its creep, got %s' % done)
+tr = Turn(80, 700, 875, 5000, 1600, 700, 0.5)
+tr.start('right', 0, 'pivot')
+fast = tr.update(False, False, 100)
+slow = tr.update(False, False, 800)
+check(fast == ('running', 80, -80) and slow == ('running', 40.0, -40.0),
+      'turn search: fast while ignoring the line, half speed once searching, got %s %s' % (fast, slow))
+check(tr.update(True, True, 900)[0] == 'done', 'turn search: still stops on the line')
+tr.start('left', 0, 'junction')
+check(tr.update(True, True, 100) == ('running', 80, 80), 'turn search: junction creep unchanged')
 print('Turn               done')
 
 # ------------------------------------------------------------ LineFollower ---

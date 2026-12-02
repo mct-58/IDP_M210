@@ -1,8 +1,11 @@
 from utime import ticks_diff
 
 class Turn:
-    def __init__(self, turnSpeed, advanceMs, minMs, timeoutMs, spinMinMs, pivotMinMs=None):
+    def __init__(self, turnSpeed, advanceMs, minMs, timeoutMs, spinMinMs, pivotMinMs=None, searchFrac=1.0):
         self.turnSpeed = turnSpeed
+        # fast while the line is being ignored, then rotate at turnSpeed x searchFrac while
+        # looking for it, so it stops ON the line instead of sailing past (1.0 = no slow-down)
+        self.searchFrac = searchFrac
         self.pivotMinMs = minMs if pivotMinMs is None else pivotMinMs   # pivots (e.g. after reversing out) ignore lines this long
         self.advanceMs = advanceMs
         self.minMs = minMs
@@ -46,8 +49,11 @@ class Turn:
             if ticks_diff(now, self.phaseStart) >= self.activeMinMs and il and ir and self.seenOff:
                 self.phase = None
                 return ('done', 0, 0)
+            speed = self.turnSpeed
+            if ticks_diff(now, self.phaseStart) >= self.activeMinMs:
+                speed = self.turnSpeed * self.searchFrac
             if self.direction == 'left':
-                return ('running', -self.turnSpeed, self.turnSpeed)
-            return ('running', self.turnSpeed, -self.turnSpeed)
+                return ('running', -speed, speed)
+            return ('running', speed, -speed)
 
             

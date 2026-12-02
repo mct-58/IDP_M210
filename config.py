@@ -54,6 +54,7 @@ JUNCTION_CONFIRM_MS = 70     # outer sensor must see a line this long to count
 JUNCTION_ADVANCE_MS = 710     # creep after a junction so the axle reaches it (= one sensor offset)
 TURN_MIN_MS = 875            # 90 deg turns at a junction: ignore line sensors this long
 PIVOT_MIN_MS = 700            # pivots on the spot (start, after reversing out): ignore line sensors this long
+TURN_SEARCH_FRACTION = 0.5    # turns/pivots/spins: once past their ignore time, rotate at TURN_SPEED x this
 SPIN_MIN_MS = 1600            # 180 deg spins: ignore line sensors this long
 TURN_TIMEOUT_MS = 5000        # give up on any turn after this long
 LINE_END_MS = 100             # both inner sensors off this long = end of line
