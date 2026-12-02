@@ -137,6 +137,8 @@ class RefusingBuilder:
     # wraps the real translator and refuses (ValueError) the first route ending at `refuse`
     def __init__(self, builder, refuse):
         self.builder = builder
+        self.advanceMs = builder.advanceMs
+        self.advanceSpeed = builder.advanceSpeed
         self.refuse = refuse
         self.refused = 0
 
@@ -147,14 +149,16 @@ class RefusingBuilder:
         return self.builder.build(path, heading)
 
 
-def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, minForHome=3, refuse=None):
+def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, minForHome=3, refuse=None, spinOut=True):
     graph = TableGraph(tableMap.EDGES)
     builder = RouteBuilder(graph, OFFSET, MARGIN, ADV_MS, ADV_SPEED)
     if refuse:
         builder = RefusingBuilder(builder, refuse)
     m = Mission(graph, builder, tableMap.BAYS, tableMap.DEPOTS, tableMap.START, tableMap.UPPER_LAYERS,
-                SEARCH, N, runLimitMs, 1.2, minForHome, 1.0)
+                SEARCH, N, runLimitMs, 1.2, minForHome, 1.0, None,
+                400 if spinOut else None, 35)
     now = 0
+    spin = {'phase': 0}    # lower-rack exit: back up -> spin -> follow out -> creep onto the junction
     state = {'node': tableMap.START, 'h': N, 'waited': False}   # where the robot really is
     inStub = None
     entered = [None]       # wheel path of the last stub entry (approach / toBox)
@@ -195,6 +199,20 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
 
         for s in route:
             k = s[0]
+            if spin['phase'] or (inStub in LOWER_ENDS and k == 'drive' and s[2] < 0):
+                p = spin['phase']
+                if p == 0:
+                    check(s[1] <= 600, name + ': lower-rack back-up too long %s' % (s,))
+                elif p == 1:
+                    check(k == 'spin', name + ': expected the spin after backing up, got %s' % (s,))
+                    state['h'] = (state['h'] + 2) % 4
+                elif p == 2:
+                    check(s == ('follow', 1, 'any'), name + ': expected follow 1 any out of the bay, got %s' % (s,))
+                else:
+                    check(k == 'drive' and s[2] > 0, name + ': expected the creep onto the junction, got %s' % (s,))
+                    inStub = None        # axle back on the bay junction, facing out
+                spin['phase'] = (p + 1) % 4
+                continue
             if k in ('follow', 'turn', 'pivot', 'spin') or (k == 'drive' and s[2] > 0):
                 check(inStub is None, name + ': drives the lines while still inside stub %s' % inStub)
                 if carrying in ('north', 'south'):
@@ -308,6 +326,11 @@ if __name__ == '__main__':
     delivered6, m6, t6, pieces6 = play('refused bay', table, refuse='FB1R')
     check(len(delivered6) == 4, 'refused bay: delivered %s' % delivered6)
     print('6. a refused route keeps the pending exit: delivered %d in %d pieces' % (len(delivered6), pieces6))
+
+    # the old retrace exit for lower racks still works (lowerBackupMs None)
+    delivered8, m8, t8, pieces8 = play('retrace exits', table, spinOut=False)
+    check(len(delivered8) == 4, 'retrace exits: delivered %s' % delivered8)
+    print('8. lower racks with retrace exits: delivered %d' % len(delivered8))
 
     # deck exits use their own scale: one pick at FB1L with exitTimeScaleUpper 0.5
     g2 = TableGraph(tableMap.EDGES)

@@ -23,7 +23,8 @@ class Mission:
     # them backwards, negated, x EXIT_TIME_SCALE), done at the start of the following piece.
 
     def __init__(self, graph, builder, bays, depots, startNode, upperLayers, searchOrder, startHeading,
-                 runLimitMs, homeFactor, minForHome, exitTimeScale, exitTimeScaleUpper=None):
+                 runLimitMs, homeFactor, minForHome, exitTimeScale, exitTimeScaleUpper=None,
+                 lowerBackupMs=None, lowerBackupSpeed=None):
         self.graph = graph
         self.builder = builder
         self.bays = bays
@@ -36,6 +37,10 @@ class Mission:
         self.minForHome = minForHome
         self.exitTimeScale = exitTimeScale            # lower-rack bays and depots
         self.exitTimeScaleUpper = exitTimeScale if exitTimeScaleUpper is None else exitTimeScaleUpper   # deck bays
+        # lower racks leave by turning round instead of retracing: back up lowerBackupMs at
+        # lowerBackupSpeed, spin 180, follow the bay line out to the junction (None = retrace)
+        self.lowerBackupMs = lowerBackupMs
+        self.lowerBackupSpeed = lowerBackupSpeed
 
         self.upperBays = set()
         for layer in upperLayers:
@@ -73,6 +78,9 @@ class Mission:
         if self.pending == 'pick':
             if self.targetBay in self.upperBays:
                 self._setExit(runner, self.exitTimeScaleUpper)
+            elif self.lowerBackupMs is not None:
+                self.exit = 'spinOut'
+                self.heading = (self.heading + 2) % 4     # comes out of the bay facing the other way
             else:
                 self._setExit(runner, self.exitTimeScale)
             if runner.objectOutcome != 'block':
@@ -234,7 +242,11 @@ class Mission:
 
     def _exitSteps(self):
         steps = []
-        if self.exit is not None:
+        if self.exit == 'spinOut':
+            steps += [('drive', self.lowerBackupMs, -self.lowerBackupSpeed), ('spin', 'right'),
+                      ('follow', 1, 'any'), ('drive', self.builder.advanceMs, self.builder.advanceSpeed)]
+            self.exit = None
+        elif self.exit is not None:
             steps.append(('retrace', self.exit))
             self.exit = None
         if self.lowerAfterExit:
