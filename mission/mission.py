@@ -24,7 +24,7 @@ class Mission:
 
     def __init__(self, graph, builder, bays, depots, startNode, upperLayers, searchOrder, startHeading,
                  runLimitMs, homeFactor, minForHome, exitTimeScale, exitTimeScaleUpper=None,
-                 lowerBackupMs=None, lowerBackupSpeed=None):
+                 lowerBackupMs=None, lowerBackupSpeed=None, lowerExitCreepMs=None):
         self.graph = graph
         self.builder = builder
         self.bays = bays
@@ -41,6 +41,7 @@ class Mission:
         # lowerBackupSpeed, spin 180, follow the bay line out to the junction (None = retrace)
         self.lowerBackupMs = lowerBackupMs
         self.lowerBackupSpeed = lowerBackupSpeed
+        self.lowerExitCreepMs = lowerExitCreepMs    # creep onto the junction after following out (None = normal advance)
 
         self.upperBays = set()
         for layer in upperLayers:
@@ -244,7 +245,9 @@ class Mission:
         steps = []
         if self.exit == 'spinOut':
             steps += [('drive', self.lowerBackupMs, -self.lowerBackupSpeed), ('spin', 'right'),
-                      ('follow', 1, 'any'), ('drive', self.builder.advanceMs, self.builder.advanceSpeed)]
+                      ('follow', 1, 'any'),
+                      ('drive', self.builder.advanceMs if self.lowerExitCreepMs is None else self.lowerExitCreepMs,
+                       self.builder.advanceSpeed)]
             self.exit = None
         elif self.exit is not None:
             steps.append(('retrace', self.exit))

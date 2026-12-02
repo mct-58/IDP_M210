@@ -92,7 +92,7 @@ def makeMission():
     return Mission(graph, builder, tableMap.BAYS, tableMap.DEPOTS, tableMap.START, tableMap.UPPER_LAYERS,
                    config.SEARCH_ORDER, config.START_HEADING, config.RUN_LIMIT_MS, config.HOME_FACTOR,
                    config.MIN_FOR_HOME, config.EXIT_TIME_SCALE, config.EXIT_TIME_SCALE_UPPER,
-                   config.LOWER_EXIT_BACKUP_MS, config.LOWER_EXIT_BACKUP_SPEED)
+                   config.LOWER_EXIT_BACKUP_MS, config.LOWER_EXIT_BACKUP_SPEED, config.LOWER_EXIT_CREEP_MS)
 
 
 def doPackageCommand(command):
