@@ -55,6 +55,8 @@ JUNCTION_ADVANCE_MS = 710     # creep after a junction so the axle reaches it (=
 TURN_MIN_MS = 750            # 90 deg turns at a junction: ignore line sensors this long
 PIVOT_MIN_MS = 700            # pivots on the spot (start, after reversing out): ignore line sensors this long
 DECK_PIVOT_MIN_MS = 850      # pivots made ON the deck (cross lines both sides): ignore longer. Lower racks use PIVOT_MIN_MS
+DECK_TURN_SEARCH_FRACTION = 0.7   # deck turns/pivots/spins: search speed fraction (lower racks use TURN_SEARCH_FRACTION)
+RAMP_SPEED = 100              # line-follow speed for the climb up the ramp only
 TURN_SEARCH_FRACTION = 0.5    # turns/pivots/spins: once past their ignore time, rotate at TURN_SPEED x this
 SPIN_MIN_MS = 1600            # 180 deg spins: ignore line sensors this long
 TURN_TIMEOUT_MS = 5000        # give up on any turn after this long

@@ -2,6 +2,11 @@ from utime import ticks_diff
 from runLog import log
 
 PACKAGE_STEPS = ('pickup', 'unload', 'grip', 'lift', 'lower', 'release', 'liftRack')
+def _extra(step, i):
+    # optional extra values on a step tuple: None if the step doesn't carry them
+    return step[i] if len(step) > i else None
+
+
 ENTRY_STEPS = ('approach', 'toBox', 'toEnd')     # driving into a stub: the wheel commands are recorded so
                                                  # the Mission can retrace the same path backwards to get out
 
@@ -85,11 +90,11 @@ class Runner:
             self.retraceIndex = 0
             self.retraceStart = now
         if step[0] == 'turn':
-            self.turn.start(step[1], now, 'junction', step[2] if len(step) > 2 else None)
+            self.turn.start(step[1], now, 'junction', _extra(step, 2), None, _extra(step, 3))
         if step[0] == 'spin':
-            self.turn.start(step[1], now, 'spin')
+            self.turn.start(step[1], now, 'spin', None, None, _extra(step, 3))
         if step[0] == 'pivot':
-            self.turn.start(step[1], now, 'pivot', None, step[2] if len(step) > 2 else None)
+            self.turn.start(step[1], now, 'pivot', None, _extra(step, 2), _extra(step, 3))
         if step[0] in PACKAGE_STEPS:
             if self.packageHandler is None:
                 raise RuntimeError('pickup and unload steps require a package handler')
@@ -160,6 +165,9 @@ class Runner:
 
         if step[0] == 'follow':
             speeds = self.follower.update(il, ir)
+            if _extra(step, 3):           # ('follow', n, side, speed): this follow at its own speed (the ramp)
+                scale = _extra(step, 3) / self.follower.baseSpeed
+                speeds = (speeds[0] * scale, speeds[1] * scale)
             if self.logSteps:
                 if not il and not ir:
                     if self.followLostAt is None:

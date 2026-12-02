@@ -25,7 +25,7 @@ class Mission:
     def __init__(self, graph, builder, bays, depots, startNode, upperLayers, searchOrder, startHeading,
                  runLimitMs, homeFactor, minForHome, exitTimeScale, exitTimeScaleUpper=None,
                  lowerBackupMs=None, lowerBackupSpeed=None, lowerExitCreepMs=None, lowerExitCreepBlockMs=None,
-                 carryTurnAdvanceMs=None, deckPivotMinMs=None):
+                 carryTurnAdvanceMs=None, deckPivotMinMs=None, deckSearchFrac=None, rampSpeed=None):
         self.graph = graph
         self.builder = builder
         self.bays = bays
@@ -43,6 +43,9 @@ class Mission:
         self.lowerBackupMs = lowerBackupMs
         self.lowerBackupSpeed = lowerBackupSpeed
         self.depotUses = {}            # deliveries made into each depot this run
+        self.deckSearchFrac = deckSearchFrac   # deck turns/pivots/spins: search speed fraction (None = normal)
+        self.rampSpeed = rampSpeed             # line-follow speed for the climb up the ramp (None = normal)
+        self.exitFromDeck = False
         self.deckPivotMinMs = deckPivotMinMs   # pivots ON the deck ignore lines longer (cross lines run both sides)
         self.carryTurnAdvanceMs = carryTurnAdvanceMs   # junction-turn creep while carrying (block sticks out; None = normal)
         self.lowerExitCreepMs = lowerExitCreepMs    # creep onto the junction after following out (None = normal advance)
@@ -89,6 +92,7 @@ class Mission:
             if self.lowerBackupMs is not None:
                 # every bay (lower racks AND deck): back up, spin 180, follow the bay line out
                 self.exit = 'spinOut'
+                self.exitFromDeck = self.targetBay in self.upperBays
                 self.heading = (self.heading + 2) % 4     # comes out of the bay facing the other way
             elif self.targetBay in self.upperBays:
                 self._setExit(runner, self.exitTimeScaleUpper)
@@ -111,7 +115,7 @@ class Mission:
             else:
                 lift = []            # lower rack: already carrying at rack height
             onDeck = self.node in self.deckNodes
-            route = (lift + self._exitSteps() + self._carryTurns(self._deckPivots(self._goTo(depot), onDeck))
+            route = (lift + self._exitSteps() + self._carryTurns(self._deckSteps(self._goTo(depot), onDeck, False))
                      + [('toBox',), ('lower',), ('release',)])
             self.liftRaised = False          # the delivery ends with the lift down
             return route
@@ -153,7 +157,8 @@ class Mission:
                 if self.liftRaised and bay in self.upperBays:
                     lowerFirst = [('lower',)]         # deck blocks are gripped with the lift down
                 onDeck = self.node in self.deckNodes
-                route = exits + lowerFirst + self._deckPivots(self._goTo(bay), onDeck) + self._pickSteps(bay)
+                route = (exits + lowerFirst + self._deckSteps(self._goTo(bay), onDeck, bay in self.upperBays)
+                         + self._pickSteps(bay))
             except ValueError as err:
                 log('route to %s refused (%s) - skipping it' % (bay, err))
                 self.node, self.heading, self.pieceMm = savedNode, savedHeading, savedMm
@@ -174,19 +179,32 @@ class Mission:
         self.liftRaised = True
         return [('liftRack',), ('approach',), ('grip',), ('identify',)]
 
-    def _deckPivots(self, steps, startsOnDeck):
-        # a pivot made while standing on the deck (before the first follow/turn takes the
-        # robot off it) gets deckPivotMinMs; lower-rack routes are left exactly as built
-        if self.deckPivotMinMs is None or not startsOnDeck:
-            return steps
-        out = []
-        onDeck = True
-        for s in steps:
-            if onDeck and s[0] == 'pivot':
-                s = ('pivot', s[1], self.deckPivotMinMs)
-            if s[0] in ('follow', 'turn'):
-                onDeck = False          # from here the robot may have left the deck
-            out.append(s)
+    def _deckSteps(self, steps, startsOnDeck, intoDeckBay):
+        # Deck-only settings; lower-rack moves are left exactly as built.
+        # - a pivot made while standing on the deck (before the first follow/turn takes the
+        #   robot off it): deckPivotMinMs + deckSearchFrac
+        # - the last turn of a route into a deck bay (it happens on the deck): deckSearchFrac
+        # - the first follow after waitGreen (the climb up the ramp): rampSpeed
+        out = list(steps)
+        if startsOnDeck and self.deckPivotMinMs is not None:
+            for i, s in enumerate(out):
+                if s[0] in ('follow', 'turn'):
+                    break                   # from here the robot may have left the deck
+                if s[0] == 'pivot':
+                    out[i] = ('pivot', s[1], self.deckPivotMinMs, self.deckSearchFrac)
+        if intoDeckBay and self.deckSearchFrac is not None:
+            turns = [i for i, s in enumerate(out) if s[0] == 'turn']
+            if turns:
+                i = turns[-1]
+                out[i] = ('turn', out[i][1], None, self.deckSearchFrac)
+        if self.rampSpeed is not None:
+            for i, s in enumerate(out):
+                if s[0] == 'waitGreen':
+                    for j in range(i + 1, len(out)):
+                        if out[j][0] == 'follow':
+                            out[j] = (out[j][0], out[j][1], out[j][2], self.rampSpeed)
+                            break
+                    break
         return out
 
     def _carryTurns(self, steps):
@@ -197,7 +215,7 @@ class Mission:
             return steps
         turns = [i for i, s in enumerate(steps) if s[0] == 'turn']
         last = turns[-1] if turns else None
-        return [('turn', s[1], self.carryTurnAdvanceMs) if s[0] == 'turn' and i != last else s
+        return [('turn', s[1], self.carryTurnAdvanceMs) + tuple(s[3:]) if s[0] == 'turn' and i != last else s
                 for i, s in enumerate(steps)]
 
     def _nextBay(self):
@@ -311,7 +329,10 @@ class Mission:
     def _exitSteps(self):
         steps = []
         if self.exit == 'spinOut':
-            steps += [('drive', self.lowerBackupMs, -self.lowerBackupSpeed), ('spin', 'right'),
+            spin = ('spin', 'right')
+            if self.exitFromDeck and self.deckSearchFrac is not None:
+                spin = ('spin', 'right', None, self.deckSearchFrac)
+            steps += [('drive', self.lowerBackupMs, -self.lowerBackupSpeed), spin,
                       ('follow', 1, 'any'),
                       ('drive', self._lowerExitCreep(), self.builder.advanceSpeed)]
             self.exit = None

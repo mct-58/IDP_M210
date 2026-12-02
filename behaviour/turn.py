@@ -6,6 +6,7 @@ class Turn:
         # fast while the line is being ignored, then rotate at turnSpeed x searchFrac while
         # looking for it, so it stops ON the line instead of sailing past (1.0 = no slow-down)
         self.searchFrac = searchFrac
+        self.activeSearchFrac = searchFrac
         self.pivotMinMs = minMs if pivotMinMs is None else pivotMinMs   # pivots (e.g. after reversing out) ignore lines this long
         self.advanceMs = advanceMs
         self.activeAdvanceMs = advanceMs
@@ -19,7 +20,9 @@ class Turn:
         self.phaseStart = None
         self.seenOff = False
 
-    def start(self, direction, now, mode, advanceMs=None, minMs=None):
+    def start(self, direction, now, mode, advanceMs=None, minMs=None, searchFrac=None):
+        # searchFrac: this move's search speed fraction (None = the normal searchFrac)
+        self.activeSearchFrac = self.searchFrac if searchFrac is None else searchFrac
         # advanceMs: this turn's creep before pivoting (None = the normal advanceMs)
         self.activeAdvanceMs = self.advanceMs if advanceMs is None else advanceMs
         self.direction = direction
@@ -54,7 +57,7 @@ class Turn:
                 return ('done', 0, 0)
             speed = self.turnSpeed
             if ticks_diff(now, self.phaseStart) >= self.activeMinMs:
-                speed = self.turnSpeed * self.searchFrac
+                speed = self.turnSpeed * self.activeSearchFrac
             if self.direction == 'left':
                 return ('running', -speed, speed)
             return ('running', speed, -speed)

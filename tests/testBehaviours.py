@@ -386,6 +386,13 @@ check(tr.update(False, False, 800)[1] == -80 and tr.update(False, False, 860)[1]
       'turn: a per-pivot ignore time (850) replaces PIVOT_MIN_MS (700)')
 tr.start('left', 0, 'pivot')
 check(tr.update(False, False, 720)[1] == -40.0, 'turn: without it PIVOT_MIN_MS (700) applies')
+tr = Turn(80, 700, 875, 5000, 1600, 700, 0.5)
+tr.start('left', 0, 'pivot', None, 850, 0.7)
+check(tr.update(False, False, 900)[1] == -56.0, 'turn: a per-move search fraction (0.7) replaces TURN_SEARCH_FRACTION')
+tr.start('left', 0, 'spin', None, None, 0.7)
+check(tr.update(False, False, 1700)[1] == -56.0, 'turn: spins take the per-move search fraction too')
+tr.start('left', 0, 'pivot')
+check(tr.update(False, False, 900)[1] == -40.0, 'turn: without it the normal fraction (0.5) applies')
 print('Turn               done')
 
 # ------------------------------------------------------------ LineFollower ---
@@ -600,6 +607,12 @@ check(any(seg[0] == 56.0 for seg in r.entryPath) and any(seg[0] == 35.0 for seg 
 r, out = fastRun(lambda t: world(il=0, ir=0, frontNew=(t % 30 == 0), frontDistance=400) if t >= 1000 else world(frontNew=(t % 30 == 0), frontDistance=400))
 check(r.objectOutcome is None or r.objectOutcome == 'empty', 'approach fast: nothing seen -> no block')
 check(all(s in ((56.0, 56.0), (0, 0), (35.0, 35.0)) for t, s in out), 'approach fast: line end creep at the slow speed')
+
+# ('follow', n, side, speed): the ramp climb at its own speed (follower base 70 -> 100)
+r, ends, sp, _ = run([('follow', 1, 'both', 100)], lambda t, i, dt: world(ol=1, orr=1) if 500 <= t < 600 else world())
+check(sp[0][1] == (100.0, 100.0) and r.finished, 'follow speed: a follow with its own speed drives at it, got %s' % (sp[0][1],))
+r, ends, sp, _ = run([('follow', 1, 'both')], lambda t, i, dt: world(ol=1, orr=1) if 500 <= t < 600 else world())
+check(sp[0][1] == (70, 70), 'follow speed: a normal follow keeps the base speed')
 
 # reverseTo no longer exists (back ToF removed): it must stop the run like any unknown step
 r, ends, _, _ = run([('reverseTo', 100, -40)], lambda t, i, dt: world())
