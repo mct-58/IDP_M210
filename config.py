@@ -39,7 +39,7 @@ RIGHT_MOTOR_REVERSED = True
 LEFT_MOTOR_MIN_SPEED = 25     # deadband: lowest speed % that reliably turns the wheel
 RIGHT_MOTOR_MIN_SPEED = 29
 
-BASE_SPEED = 95               # line-following speed, 0-100 (creeps use TURN_SPEED, approach uses the fraction below)
+BASE_SPEED = 100               # line-following speed, 0-100 (creeps use TURN_SPEED, approach uses the fraction below)
 TURN_SPEED = 80               # speed during creep and pivots, 0-100
 
 
