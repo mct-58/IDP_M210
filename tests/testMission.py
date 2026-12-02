@@ -199,10 +199,10 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
 
         for s in route:
             k = s[0]
-            if spin['phase'] or (inStub in LOWER_ENDS and k == 'drive' and s[2] < 0):
+            if spin['phase'] or ((inStub in LOWER_ENDS or inStub in UPPER_ENDS) and k == 'drive' and s[2] < 0):
                 p = spin['phase']
                 if p == 0:
-                    check(s[1] <= 600, name + ': lower-rack back-up too long %s' % (s,))
+                    check(s[1] <= 600, name + ': bay back-up too long %s' % (s,))
                 elif p == 1:
                     check(k == 'spin', name + ': expected the spin after backing up, got %s' % (s,))
                     state['h'] = (state['h'] + 2) % 4

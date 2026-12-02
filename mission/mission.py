@@ -81,11 +81,12 @@ class Mission:
         self.pieceMm = 0
 
         if self.pending == 'pick':
-            if self.targetBay in self.upperBays:
-                self._setExit(runner, self.exitTimeScaleUpper)
-            elif self.lowerBackupMs is not None:
+            if self.lowerBackupMs is not None:
+                # every bay (lower racks AND deck): back up, spin 180, follow the bay line out
                 self.exit = 'spinOut'
                 self.heading = (self.heading + 2) % 4     # comes out of the bay facing the other way
+            elif self.targetBay in self.upperBays:
+                self._setExit(runner, self.exitTimeScaleUpper)
             else:
                 self._setExit(runner, self.exitTimeScale)
             if runner.objectOutcome != 'block':

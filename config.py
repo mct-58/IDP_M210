@@ -119,13 +119,13 @@ START_HEADING = 0             # 0 = N: place the robot in the start box facing t
 RUN_LIMIT_MS = 300000         # the 5-minute run
 HOME_FACTOR = 1.2             # go home when time left < this x estimated time for one more block
 MIN_FOR_HOME = 3              # only consider going home once this many are delivered
-EXIT_TIME_SCALE = 0.9         # scale the retrace out of a lower bay or a depot (tune so the axle lands on the junction)
-EXIT_TIME_SCALE_UPPER = 0.7   # the same for deck bays
-LOWER_EXIT_BACKUP_MS = 1104    # lower racks: back up this long, spin 180, follow the bay line out
-LOWER_EXIT_BACKUP_SPEED = 35
+EXIT_TIME_SCALE = 0.9         # scale the retrace out of a depot (tune so the axle lands on the junction)
+EXIT_TIME_SCALE_UPPER = 0.7   # unused while bays exit by spinning (kept for the retrace fallback)
+BAY_EXIT_BACKUP_MS = 1104    # every bay (lower + deck): back up this long, spin 180, follow the bay line out
+BAY_EXIT_BACKUP_SPEED = 35
 CARRY_TURN_ADVANCE_MS = 430   # junction turns while carrying a block: shorter creep before turning
-LOWER_EXIT_CREEP_BLOCK_MS = 430   # the same creep when carrying a block
-LOWER_EXIT_CREEP_MS = 530     # after following out of a lower bay: creep this long onto the junction (shorter = clear of the wall)
+BAY_EXIT_CREEP_BLOCK_MS = 430   # the same creep when carrying a block
+BAY_EXIT_CREEP_MS = 530     # after following out of a bay: creep this long onto the junction (shorter = clear of the wall)
 
 
 # --------------------------------------------------------------- GENERAL ----
