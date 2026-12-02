@@ -19,7 +19,7 @@ class Turn:
         self.phaseStart = None
         self.seenOff = False
 
-    def start(self, direction, now, mode, advanceMs=None):
+    def start(self, direction, now, mode, advanceMs=None, minMs=None):
         # advanceMs: this turn's creep before pivoting (None = the normal advanceMs)
         self.activeAdvanceMs = self.advanceMs if advanceMs is None else advanceMs
         self.direction = direction
@@ -34,7 +34,7 @@ class Turn:
             self.activeMinMs = self.spinMinMs
         if mode == 'pivot':
             self.phase = 'pivot'
-            self.activeMinMs = self.pivotMinMs
+            self.activeMinMs = self.pivotMinMs if minMs is None else minMs   # minMs: this pivot's own ignore time
 
     def update(self, il, ir, now):
         if ticks_diff(now, self.turnStart) >= self.timeoutMs:

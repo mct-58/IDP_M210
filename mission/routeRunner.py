@@ -89,7 +89,7 @@ class Runner:
         if step[0] == 'spin':
             self.turn.start(step[1], now, 'spin')
         if step[0] == 'pivot':
-            self.turn.start(step[1], now, 'pivot')
+            self.turn.start(step[1], now, 'pivot', None, step[2] if len(step) > 2 else None)
         if step[0] in PACKAGE_STEPS:
             if self.packageHandler is None:
                 raise RuntimeError('pickup and unload steps require a package handler')

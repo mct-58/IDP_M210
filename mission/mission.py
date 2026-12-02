@@ -25,7 +25,7 @@ class Mission:
     def __init__(self, graph, builder, bays, depots, startNode, upperLayers, searchOrder, startHeading,
                  runLimitMs, homeFactor, minForHome, exitTimeScale, exitTimeScaleUpper=None,
                  lowerBackupMs=None, lowerBackupSpeed=None, lowerExitCreepMs=None, lowerExitCreepBlockMs=None,
-                 carryTurnAdvanceMs=None):
+                 carryTurnAdvanceMs=None, deckPivotMinMs=None):
         self.graph = graph
         self.builder = builder
         self.bays = bays
@@ -43,6 +43,7 @@ class Mission:
         self.lowerBackupMs = lowerBackupMs
         self.lowerBackupSpeed = lowerBackupSpeed
         self.depotUses = {}            # deliveries made into each depot this run
+        self.deckPivotMinMs = deckPivotMinMs   # pivots ON the deck ignore lines longer (cross lines run both sides)
         self.carryTurnAdvanceMs = carryTurnAdvanceMs   # junction-turn creep while carrying (block sticks out; None = normal)
         self.lowerExitCreepMs = lowerExitCreepMs    # creep onto the junction after following out (None = normal advance)
         self.lowerExitCreepBlockMs = lowerExitCreepBlockMs   # the same when carrying a block (None = lowerExitCreepMs)
@@ -51,6 +52,10 @@ class Mission:
         for layer in upperLayers:
             for bay in bays[layer]:
                 self.upperBays.add(bay)
+        self.deckNodes = set()            # junctions the deck bays branch off (where deck pivots happen)
+        for bay in self.upperBays:
+            for branch in graph.branches(bay):
+                self.deckNodes.add(branch[0])
 
         self.node = startNode
         self.heading = startHeading
@@ -105,7 +110,8 @@ class Mission:
                 lift = [('lift',)]
             else:
                 lift = []            # lower rack: already carrying at rack height
-            route = (lift + self._exitSteps() + self._carryTurns(self._goTo(depot))
+            onDeck = self.node in self.deckNodes
+            route = (lift + self._exitSteps() + self._carryTurns(self._deckPivots(self._goTo(depot), onDeck))
                      + [('toBox',), ('lower',), ('release',)])
             self.liftRaised = False          # the delivery ends with the lift down
             return route
@@ -146,7 +152,8 @@ class Mission:
                 lowerFirst = []
                 if self.liftRaised and bay in self.upperBays:
                     lowerFirst = [('lower',)]         # deck blocks are gripped with the lift down
-                route = exits + lowerFirst + self._goTo(bay) + self._pickSteps(bay)
+                onDeck = self.node in self.deckNodes
+                route = exits + lowerFirst + self._deckPivots(self._goTo(bay), onDeck) + self._pickSteps(bay)
             except ValueError as err:
                 log('route to %s refused (%s) - skipping it' % (bay, err))
                 self.node, self.heading, self.pieceMm = savedNode, savedHeading, savedMm
@@ -166,6 +173,21 @@ class Mission:
             return [('approach',), ('grip',), ('identify',)]     # already at rack height
         self.liftRaised = True
         return [('liftRack',), ('approach',), ('grip',), ('identify',)]
+
+    def _deckPivots(self, steps, startsOnDeck):
+        # a pivot made while standing on the deck (before the first follow/turn takes the
+        # robot off it) gets deckPivotMinMs; lower-rack routes are left exactly as built
+        if self.deckPivotMinMs is None or not startsOnDeck:
+            return steps
+        out = []
+        onDeck = True
+        for s in steps:
+            if onDeck and s[0] == 'pivot':
+                s = ('pivot', s[1], self.deckPivotMinMs)
+            if s[0] in ('follow', 'turn'):
+                onDeck = False          # from here the robot may have left the deck
+            out.append(s)
+        return out
 
     def _carryTurns(self, steps):
         # while carrying, junction turns creep less so the held block stays off the walls -

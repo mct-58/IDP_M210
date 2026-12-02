@@ -380,6 +380,12 @@ check(tr.update(True, True, 420) == ('running', 80, 80) and tr.update(True, True
       'turn: a per-turn creep (430) replaces the normal advance (700)')
 tr.start('left', 0, 'junction')
 check(tr.update(True, True, 650) == ('running', 80, 80), 'turn: without it the normal advance is back')
+tr = Turn(80, 700, 875, 5000, 1600, 700, 0.5)
+tr.start('left', 0, 'pivot', None, 850)
+check(tr.update(False, False, 800)[1] == -80 and tr.update(False, False, 860)[1] == -40.0,
+      'turn: a per-pivot ignore time (850) replaces PIVOT_MIN_MS (700)')
+tr.start('left', 0, 'pivot')
+check(tr.update(False, False, 720)[1] == -40.0, 'turn: without it PIVOT_MIN_MS (700) applies')
 print('Turn               done')
 
 # ------------------------------------------------------------ LineFollower ---

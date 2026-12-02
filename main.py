@@ -93,7 +93,7 @@ def makeMission():
                    config.SEARCH_ORDER, config.START_HEADING, config.RUN_LIMIT_MS, config.HOME_FACTOR,
                    config.MIN_FOR_HOME, config.EXIT_TIME_SCALE, config.EXIT_TIME_SCALE_UPPER,
                    config.BAY_EXIT_BACKUP_MS, config.BAY_EXIT_BACKUP_SPEED, config.BAY_EXIT_CREEP_MS,
-                   config.BAY_EXIT_CREEP_BLOCK_MS, config.CARRY_TURN_ADVANCE_MS)
+                   config.BAY_EXIT_CREEP_BLOCK_MS, config.CARRY_TURN_ADVANCE_MS, config.DECK_PIVOT_MIN_MS)
 
 
 def doPackageCommand(command):

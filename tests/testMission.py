@@ -156,7 +156,7 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
         builder = RefusingBuilder(builder, refuse)
     m = Mission(graph, builder, tableMap.BAYS, tableMap.DEPOTS, tableMap.START, tableMap.UPPER_LAYERS,
                 SEARCH, N, runLimitMs, 1.2, minForHome, 1.0, None,
-                400 if spinOut else None, 35, None, None, 430)
+                400 if spinOut else None, 35, None, None, 430, 850 if spinOut else None)
     now = 0
     spin = {'phase': 0}    # lower-rack exit: back up -> spin -> follow out -> creep onto the junction
     state = {'node': tableMap.START, 'h': N, 'waited': False}   # where the robot really is
@@ -220,6 +220,11 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
                 else:
                     want = ('down', 'rack')          # empty: may stay at rack height between lower bays
                 check(lift['pos'] in want, name + ': driving %s with the lift %s (should be %s)' % (s, lift['pos'], want))
+                if k == 'pivot' and len(s) == 3:
+                    check(state['node'].startswith('FB') and not [x for x in segment if x[0] in ('follow', 'turn')],
+                          name + ': deck pivot time used off the deck (%s at %s)' % (s, state['node']))
+                if spinOut and k == 'pivot' and state['node'].startswith('FB') and not [x for x in segment if x[0] in ('follow', 'turn')]:
+                    check(len(s) == 3, name + ': pivot on the deck without the deck ignore time: %s' % (s,))
                 if k == 'turn' and carrying in ('north', 'south'):
                     lastTurn = [x for x in route if x[0] == 'turn'][-1] is s
                     if lastTurn:
