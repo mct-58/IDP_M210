@@ -167,10 +167,15 @@ class Mission:
         return [('liftRack',), ('approach',), ('grip',), ('identify',)]
 
     def _carryTurns(self, steps):
-        # while carrying, junction turns creep less so the held block stays off the walls
+        # while carrying, junction turns creep less so the held block stays off the walls -
+        # except the LAST turn, into the depot, which keeps the full creep so the robot
+        # enters the depot straight
         if self.carryTurnAdvanceMs is None:
             return steps
-        return [('turn', s[1], self.carryTurnAdvanceMs) if s[0] == 'turn' else s for s in steps]
+        turns = [i for i, s in enumerate(steps) if s[0] == 'turn']
+        last = turns[-1] if turns else None
+        return [('turn', s[1], self.carryTurnAdvanceMs) if s[0] == 'turn' and i != last else s
+                for i, s in enumerate(steps)]
 
     def _nextBay(self):
         for layer in self.searchOrder:

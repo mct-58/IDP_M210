@@ -221,7 +221,11 @@ def play(name, table, runLimitMs=10 ** 9, mmPerMs=0.15, pieceOverheadMs=3000, mi
                     want = ('down', 'rack')          # empty: may stay at rack height between lower bays
                 check(lift['pos'] in want, name + ': driving %s with the lift %s (should be %s)' % (s, lift['pos'], want))
                 if k == 'turn' and carrying in ('north', 'south'):
-                    check(len(s) == 3 and s[2] == 430, name + ': turn while carrying without the short creep: %s' % (s,))
+                    lastTurn = [x for x in route if x[0] == 'turn'][-1] is s
+                    if lastTurn:
+                        check(len(s) == 2, name + ': the turn into the depot must keep the full creep: %s' % (s,))
+                    else:
+                        check(len(s) == 3 and s[2] == 430, name + ': turn while carrying without the short creep: %s' % (s,))
                 if k == 'turn' and carrying not in ('north', 'south'):
                     check(len(s) == 2, name + ': short-creep turn while not carrying: %s' % (s,))
                 segment.append(s)
